@@ -57,6 +57,7 @@ int main(int argc, char**argv) {
 
   setup->dump();
 
+
   DetHitApproximation hit(&dr,1.2*Units::cm,120*Units::keV,"CountingGas" ); // defined for He3 gas
 
   GriffAnaUtils::SegmentIterator segments_gas(&dr);
