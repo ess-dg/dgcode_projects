@@ -41,6 +41,14 @@ def launch(geo, extra_generators=None, user_data=None):
           gen.allow_zero_weight = True  # McStas writes particles of weight 0 too
 
           mcplMeta = McplMetadata.read(gen.getParameterString('input_file'))
+          #MCPLGen of simple-build-dgcode >= 2.1.0 divides the weights by the initial_ray_count of the file (McStas
+          #weight_mode=1), so the Geant4 weights and the detection events are in n/s: recorded for McplMetadata.intensity
+          def recordWeightNormalisation():
+            divided = (gen.hasParameterBoolean('normalise_by_initial_ray_count')
+                       and gen.getParameterBoolean('normalise_by_initial_ray_count')
+                       and bool(mcplMeta.initial_ray_count))
+            launcher.setUserData(McplMetadata.WEIGHTS_DIVIDED_BLOB, '1' if divided else '0')
+          launcher.addPrePreInitHook(recordWeightNormalisation)
           #sample to MCPL plane distance: from the instrument file in the header (0.2 m if it is not there, older files)
           gen.dz_meter = mcplMeta.plane_distance_m if mcplMeta.plane_distance_m is not None else 0.2
           if mcplMeta.output == 'rear': #the McStas beamstop (at the rear bank) has already removed its neutrons

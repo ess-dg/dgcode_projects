@@ -24,8 +24,11 @@ ok &= (radius, height) == (13.0, 26.0) and sorted(angular) == sorted(gen.SURFACE
 for s in gen.SURFACES:
     t, r = np.sum(test[s]), np.sum(ref[s])
     err = np.sqrt(t * 3000) / 3000
-    print(f"  {s}: {t:.3f} +- {err:.3f} neutrons per source neutron (data table {r:.4f})")
-    ok &= abs(t - r) < 4 * err
+    #the simulated yields differ slightly between platforms (floating point), so they are printed only on failure:
+    good = abs(t - r) < 4 * err
+    print(f"  {s}: yield within 4 sigma of the data table ({r:.4f} neutrons per source neutron): {'yes' if good else 'NO'}"
+          + ('' if good else f" (simulated {t:.3f} +- {err:.3f})"))
+    ok &= good
 print(f"  {'OK' if ok else 'FAILED'}: the table has the format of the data table and its yields")
 sys.exit(0 if ok else 1)
 EOF

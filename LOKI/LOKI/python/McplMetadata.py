@@ -9,11 +9,13 @@ analysis (detectionEvents.mcpl, which keep the McStas header as blobs next to th
 - the instrument parameters of the McStas run (the mccode_cmd_line blob: the values used),
 - the distance of the output plane from the sample (the AT of the output component in the instrument file blob),
 - the number of particles, the normalisation of the weights (initial_ray_count: sum of the weights / it = n/s),
-- for detection files, the recorded Geant4 settings (the GRIFF user data).
+- for detection files, the recorded Geant4 settings (the GRIFF user data), and whether MCPLGen already divided the
+  weights by initial_ray_count (simple-build-dgcode >= 2.1.0: the detection weights are then in n/s).
 
 --get prints the values of fields or McStas parameters, one per line (for the submission scripts), e.g.
   python3 -m LOKI.McplMetadata run_frontmid.mcpl.gz --get nparticles reardet beamstop
---intensity reads all particles for the sum of the weights / initial_ray_count (n/s).
+--intensity reads all particles for the intensity in n/s: the sum of the weights / initial_ray_count (the sum of the
+weights for detection files whose weights MCPLGen already divided).
 
 Needs only the mcpl Python module, so it can be used outside dgcode as well.
 """
@@ -30,6 +32,7 @@ USERFLAGS_COMMENT = re.compile(r'^userflags:\s*(?P<text>.*)$')
 DETECTION_SOURCE = 'LOKI/DetectionFileCreator Class'
 OLD_PLANE_DISTANCE_BLOB = 'sample_mcpl_distance_m'  # written by the earlier LoKI models
 SAMPLE_COMPONENT = 'Sample'  # the origin of the Geant4 geometry (the nominal sample position)
+WEIGHTS_DIVIDED_BLOB = 'mcpl_weights_divided_by_initial_ray_count'  # '1': by MCPLGen (written by the LOKI Launcher)
 
 
 @dataclasses.dataclass
@@ -51,6 +54,7 @@ class McplMetadata:
     parameters: dict = dataclasses.field(default_factory=dict)  # McStas instrument parameters (as given, str)
     plane_distance_m: float = None      # output plane from the sample (z of the component AT, RELATIVE Sample)
     geant4: dict = dataclasses.field(default_factory=dict)      # detection files: the Geant4 user data
+    weights_divided: bool = False       # detection files: MCPLGen divided the weights by initial_ray_count (n/s)
 
     def parameter(self, name):
         """A McStas parameter as a number (int or float) if it is one, else as given; None if it is not there."""
@@ -73,7 +77,8 @@ class McplMetadata:
             lines.append(f'  McStas {self.mcstas_version}, instrument {self.instrument}, output {self.component}'
                          f' ({self.output or "?"}), plane at {self.plane_distance_m} m from the sample')
         if self.initial_ray_count is not None:
-            lines.append(f'  initial_ray_count (ncount): {self.initial_ray_count:g}')
+            lines.append(f'  initial_ray_count (ncount): {self.initial_ray_count:g}'
+                         + (' (the weights are already divided by it: n/s)' if self.weights_divided else ''))
         if self.parameters:
             lines.append('  McStas parameters: ' + ' '.join(f'{k}={v}' for k, v in self.parameters.items()))
         if self.geant4:
@@ -173,18 +178,20 @@ def read(path):
         meta.plane_distance_m = float(blobs[OLD_PLANE_DISTANCE_BLOB])
     if kind == 'detection':
         meta.geant4 = {key: value for key, value in blobs.items() if not key.startswith(('mccode_', 'mcpl_'))}
+        meta.weights_divided = blobs.get(WEIGHTS_DIVIDED_BLOB) == '1'
     return meta
 
 
 def intensity(path):
-    """Sum of the weights / initial_ray_count (n/s for a McStas file); reads all particles."""
+    """Sum of the weights / initial_ray_count (n/s for a McStas file); reads all particles. For a detection file whose
+    weights MCPLGen already divided by initial_ray_count (simple-build-dgcode >= 2.1.0), the sum of the weights."""
     import mcpl
     meta = read(path)
     if meta.initial_ray_count is None:
         raise ValueError(f'{path}: no initial_ray_count (not a McStas weight_mode=1 file, or an unfinished run)')
     mcplfile = mcpl.MCPLFile(str(path))
     total = sum(float(block.weight.sum()) for block in mcplfile.particle_blocks)
-    return total / meta.initial_ray_count
+    return total if meta.weights_divided else total / meta.initial_ray_count
 
 
 def main(argv=None):
