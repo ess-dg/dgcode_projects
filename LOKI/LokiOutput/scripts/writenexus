@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+# NeXus event output of a LOKI simulation for the ESS reduction (esssans), see LokiOutput/python/NexusOutput.py
+import LokiOutput.NexusOutput
+LokiOutput.NexusOutput.main()

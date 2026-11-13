@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+
+# Unit tests of the time structure and the counting model of the NeXus event output (LokiOutput/python/NexusEvents.py):
+# pure numpy, no Geant4. The pulse times, the detection pulse and time offset of single neutrons (also slower than a
+# period, and beyond the last pulse: cyclic wrap) against exact integer arithmetic, rate conservation, the statistics of
+# the pulse assignment (uniform events per pulse), the event_index of the grouped events, the counting modes, the McStas
+# monitor files and the reproducibility. Only OK/FAILED lines are printed (no random numbers in the log).
+
+import os
+import sys
+import tempfile
+from fractions import Fraction
+
+import numpy as np
+
+import LokiOutput.NexusEvents as NE
+
+failed = False
+
+
+def check(ok, message):
+    global failed
+    print(f"  {'OK' if ok else 'FAILED'}: {message}")
+    failed |= not bool(ok)
+
+
+def raises(func, text):
+    try:
+        func()
+    except ValueError as error:
+        return text in str(error)
+    return False
+
+
+print('pulses')
+check(NE.number_of_pulses(1.0) == 14 and NE.number_of_pulses(0.01) == 1 and NE.number_of_pulses(100.03) == 1400,
+      'N = round(14 T), at least 1')
+check(raises(lambda: NE.number_of_pulses(0.0), 'positive'), 'error for T <= 0')
+etz = NE.pulse_times_ns(140)
+exact = [int(Fraction(k * 10**9, 14) + Fraction(1, 2)) for k in range(141)]  # round half up
+check(np.array_equal(etz, exact), 'event_time_zero(k) = round(k * 1e9 / 14) ns (exact)')
+check(set(np.diff(etz)) == {71428571, 71428572} and etz[14] == 10**9 and etz[140] == 10 * 10**9,
+      'periods of 71428571 or 71428572 ns; 14 pulses = 1 s exactly')
+
+print('detection pulse and time offset of single neutrons')
+P = NE.PERIOD_NS
+N = 28
+cases = [  # (emission pulse, detection time ns, expected pulse, expected offset)
+    (0, 0, 0, 0),
+    (3, 1_000_000, 3, 1_000_000),
+    (0, etz[1] - 1, 0, etz[1] - 1),
+    (0, etz[1], 1, 0),
+    (5, 50_000_000 + 71_428_571, None, None),  # slower than one period: the next frame
+    (2, 3 * 71_428_571 + 123, None, None),
+    (N - 1, 80_000_000, 0, None),               # beyond the last pulse: wraps to the first
+    (N - 2, 3 * 71_428_572, 1, None),
+]
+ok = True
+for k, t, j_expected, offset_expected in cases:
+    j, offset, wrapped = NE.assign_pulses(np.array([t]), np.array([k]), N)
+    all_etz = NE.pulse_times_ns(N + 10)  # the pulse times continue beyond the run
+    absolute = int(all_etz[k]) + t
+    j_exact = int(np.searchsorted(all_etz, absolute, side='right') - 1)
+    offset_exact = absolute - int(all_etz[j_exact])
+    ok &= j[0] == j_exact % N and offset[0] == offset_exact and wrapped == int(j_exact >= N)
+    if j_expected is not None:
+        ok &= j[0] == j_expected
+    if offset_expected is not None:
+        ok &= offset[0] == offset_expected
+check(ok, 'single neutrons: pulse = last event_time_zero not later than event_time_zero(k) + t, offset = the rest; '
+          'slower than a period -> a later frame; beyond the last pulse -> cyclic wrap')
+rng = np.random.default_rng(11)
+k = rng.integers(0, N, 20000)
+t = rng.integers(0, 4 * 71_428_572, 20000)
+j, offset, wrapped = NE.assign_pulses(t, k, N)
+all_etz = NE.pulse_times_ns(N + 10)
+absolute = all_etz[k] + t
+j_exact = np.searchsorted(all_etz, absolute, side='right') - 1
+check(np.array_equal(j, j_exact % N) and np.array_equal(offset, absolute - all_etz[j_exact])
+      and wrapped == int((j_exact >= N).sum()), '20000 random neutrons (up to 4 periods): pulse, offset, wraps exact')
+check(offset.min() >= 0 and offset.max() < 71_428_572, 'time offsets in [0, period)')
+check(j.dtype == np.int64 and offset.dtype == np.int64, 'integer ns (int64)')
+check(raises(lambda: NE.assign_pulses(np.array([-1]), np.array([0]), N), 'negative'), 'error for negative times')
+j1, o1, _ = NE.assign_pulses(np.full(1000, 30_000_000), rng.integers(0, N, 1000), N)
+check(np.all(o1 == 30_000_000), 'a fixed time below one period: the same time offset in every pulse')
+j2, o2, _ = NE.assign_pulses(np.full(1000, 100_000_000), rng.integers(0, N, 1000), N)
+check(np.all(np.abs(o2 - (100_000_000 - 71_428_571)) <= 1), 'a fixed time of 1.4 periods: offset = t - period (+-1 ns '
+      'rounding of the pulse times)')
+
+print('rate conservation and counting')
+w = rng.exponential(0.02, 100000)
+T = 37.5
+res = NE.poisson_counts(w, T, np.random.default_rng(3))
+expected = w.sum() * T
+check(abs(res.expected - expected) < 1e-9 * expected, 'expected counts = sum(w) * T')
+check(abs(res.drawn - expected) < 5 * np.sqrt(expected), 'drawn total = expected within 5 sigma')
+check(res.drawn == res.multiplicity.sum() and res.multiplicity.min() >= 0, 'multiplicities')
+above = w * T > 1
+check(abs(res.fraction_events_above_one - above.mean()) < 1e-12
+      and abs(res.fraction_counts_above_one - (w * T)[above].sum() / expected) < 1e-12,
+      'fractions of events and expected counts with w*T > 1')
+check(res.notes and 'WARNING' in res.notes[0], 'warning for many counts from w*T > 1')
+small = NE.poisson_counts(np.full(1000, 1e-3), 10.0, np.random.default_rng(3))
+check(not small.notes and small.fraction_events_above_one == 0.0, 'no warning for w*T << 1')
+means = []
+for seed in range(200):  # the mean of the drawn totals over many seeds
+    means.append(NE.poisson_counts(w[:2000], T, np.random.default_rng(seed)).drawn)
+e = w[:2000].sum() * T
+check(abs(np.mean(means) - e) < 5 * np.sqrt(e / 200), 'mean drawn total over 200 seeds = sum(w) * T (5 sigma)')
+u = NE.unit_counts(np.full(500, 0.25), 4.0)
+check(u.drawn == 500 and np.all(u.multiplicity == 1) and abs(u.expected - 500) < 1e-9, 'unit counting: one per event')
+check(NE.unit_time(np.full(10, 0.25)) == 4.0, 'unit counting: T = 1 / w by default')
+check(raises(lambda: NE.unit_counts(np.full(10, 0.25), 3.0), 'use --counting poisson'), 'unit counting: error for '
+      'w*T != 1')
+check(raises(lambda: NE.unit_counts(np.array([0.25, 0.2500001]), 4.0, 1e-9), 'w*T = 1'), 'unit counting: tolerance')
+
+print('pulse assignment statistics')
+n_pulses = 50
+times = rng.integers(0, 3 * 71_428_572, 200000)  # up to 3 periods: many wrap
+ids, pulse, offset, wrapped = NE.events_from_detections(np.zeros(times.size, np.int64), times / 1e6,
+                                                        np.ones(times.size, np.int64), n_pulses, rng)
+counts = np.bincount(pulse, minlength=n_pulses)
+chi2 = ((counts - counts.mean()) ** 2 / counts.mean()).sum()
+check(counts.sum() == times.size, 'no event lost (wrapping)')
+check(chi2 < n_pulses - 1 + 5 * np.sqrt(2 * (n_pulses - 1)), 'events per pulse uniform (chi2 test, also the first '
+      'pulses that receive the wrapped events)')
+frames = np.floor(times / P)
+check(abs(wrapped - (frames / n_pulses).sum()) < 5 * np.sqrt((frames / n_pulses).sum()),
+      'number of wrapped events = sum(frames crossed) / N (5 sigma)')
+mult = rng.integers(0, 4, 1000)
+ids, pulse, offset, _ = NE.events_from_detections(np.arange(1000), rng.uniform(0, 50, 1000), mult, 14, rng)
+check(ids.size == mult.sum() and np.array_equal(np.bincount(ids, minlength=1000), mult),
+      'each detection event repeated multiplicity times')
+
+print('grouping by pulse (event_index)')
+pulse = rng.integers(0, 20, 5000)
+pulse[pulse == 7] = 8  # pulse 7 without events
+offset = rng.integers(0, 71_428_571, 5000)
+eid = rng.integers(1, 100, 5000)
+for all_pulses in (False, True):
+    g = NE.group_by_pulse(pulse, offset, eid, 20, all_pulses)
+    ok = g.event_index[0] == 0 and np.all(np.diff(g.event_index) >= 0) and g.event_index[-1] <= g.event_id.size
+    bounds = np.append(g.event_index, g.event_id.size)
+    expected_pulses = np.arange(20) if all_pulses else np.unique(pulse)
+    ok &= np.array_equal(g.event_time_zero, NE.pulse_times_ns(20)[expected_pulses])
+    for i, p in enumerate(expected_pulses):
+        sel = pulse == p
+        part = slice(bounds[i], bounds[i + 1])
+        ok &= bounds[i + 1] - bounds[i] == sel.sum()
+        ok &= np.array_equal(np.sort(g.event_time_offset[part]), g.event_time_offset[part])
+        ok &= sorted(zip(offset[sel], eid[sel])) == sorted(zip(g.event_time_offset[part], g.event_id[part]))
+    check(ok and (all_pulses or 7 not in expected_pulses),
+          f'event_index, event_time_zero (sorted), events per pulse (sorted by time offset), '
+          f'{"every pulse (also empty ones)" if all_pulses else "only pulses with events"}')
+g = NE.group_by_pulse(np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros(0, np.int64), 20)
+check(g.event_id.size == 0 and g.event_index.size == 0 and g.event_time_zero.size == 0, 'no events: empty arrays')
+
+print('McStas monitor files')
+with tempfile.TemporaryDirectory() as tmp:
+    def write(name, text):
+        path = os.path.join(tmp, name)
+        with open(path, 'w') as f:
+            f.write(text)
+        return path
+    header = '# Format: McCode with text headers\n# type: array_1d(4)\n# xvar: t\n# variables: t I I_err N\n'
+    a = write('a.dat', header + '# xlabel: TOF [us]\n# xlimits: 1000 5000\n'
+              + ''.join(f'{1500 + 1000 * i} {10.0 * (i + 1)} 1 5\n' for i in range(4)))
+    s = NE.read_mcstas_1d(a)
+    check(np.allclose(s.edges_s, [1e-3, 2e-3, 3e-3, 4e-3, 5e-3]) and np.allclose(s.rate, [10, 20, 30, 40])
+          and s.time_unit == 'us' and s.total_rate == 100.0, 'xlimits and the unit of the xlabel (us)')
+    b = write('b.dat', header + '# xlabel: Time [s]\n' + ''.join(f'{0.0015 + 0.001 * i} 1.0 0.1 5\n' for i in range(4)))
+    check(np.allclose(NE.read_mcstas_1d(b).edges_s, [1e-3, 2e-3, 3e-3, 4e-3, 5e-3]), 'edges from the bin centres (s)')
+    c = write('c.dat', header + ''.join(f'{1.5 + i} 1.0\n' for i in range(4)))
+    check(raises(lambda: NE.read_mcstas_1d(c), 'time unit'), 'error without a time unit (centres >= 1)')
+    check(np.allclose(NE.read_mcstas_1d(c, 'ms').edges_s, [1e-3, 2e-3, 3e-3, 4e-3, 5e-3]), 'the unit given (ms)')
+    d = write('d.dat', header + '# xlabel: TOF [us]\n# xlimits: 1000 5000\n' + '1500 1 1 1\n2500 1 1 1\n3600 1 1 1\n'
+              '4500 1 1 1\n')
+    check(raises(lambda: NE.read_mcstas_1d(d), 'xlimits'), 'error when the centres do not fit the xlimits')
+    e = write('e.dat', header + '# xlabel: TOF [us]\n1500 -1 1 1\n2500 1 1 1\n')
+    check(raises(lambda: NE.read_mcstas_1d(e), 'negative'), 'error for negative intensities')
+    times, expected = NE.monitor_detections(s, 1000.0, 0.01, np.random.default_rng(5))
+    check(abs(expected - 1000.0) < 1e-9 and abs(times.size - 1000) < 5 * np.sqrt(1000), 'monitor counts: '
+          'Poisson(rate * T * efficiency)')
+    check(times.min() >= 1.0 and times.max() < 5.0, 'monitor times [ms] within the bins')
+    h = np.histogram(times, bins=[1, 2, 3, 4, 5])[0]
+    check(np.all(np.abs(h - 100 * np.arange(1, 5)) < 5 * np.sqrt(100 * np.arange(1, 5))), 'monitor counts per bin')
+
+print('reproducibility')
+def run(seed):
+    r = np.random.default_rng(seed)
+    c = NE.poisson_counts(w[:5000], 20.0, r)
+    return NE.events_from_detections(np.arange(5000), np.linspace(1, 120, 5000), c.multiplicity, 280, r)
+a, b, c = run(42), run(42), run(43)
+check(all(np.array_equal(x, y) for x, y in zip(a[:3], b[:3])), 'the same seed: identical events')
+check(not all(np.array_equal(x, y) for x, y in zip(a[:3], c[:3]) if x.shape == y.shape) or a[0].shape != c[0].shape,
+      'another seed: other events')
+sys.exit(1 if failed else 0)

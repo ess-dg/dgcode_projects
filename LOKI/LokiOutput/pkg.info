@@ -7,6 +7,13 @@ sb_lokioutput_writehdf5 writes the simulated counts per pixel of analysis output
 (sb_loki_ana) into an HDF5 file readable with h5py and scipp (see
 python/Hdf5Output.py and data/hdf5_scipp_snippet.py).
 
+sb_lokioutput_writenexus writes NeXus event files of the detection events of the analysis (detectionEvents.mcpl) and
+McStas monitor spectra, which the ESS reduction (esssans, ess.loki.LokiWorkflow) reduces like measured LoKI data: the
+structure, geometry and logs of a (measured) template file, unit events of a measurement of T seconds at 14 Hz (time
+structure and counting model: python/NexusEvents.py; file: python/NexusOutput.py). sb_lokioutput_nexusgeometry compares
+the pixel positions of a NeXus file with the simulated geometry (python/NexusGeometry.py). Test inputs without Geant4:
+python/NexusTestUtils.py.
+
 Needs the Python module h5py (extdeps/ExtDep_h5py.cmake): without it, this
 package is not built.
 

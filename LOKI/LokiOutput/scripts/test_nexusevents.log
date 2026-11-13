@@ -1,0 +1,47 @@
+pulses
+  OK: N = round(14 T), at least 1
+  OK: error for T <= 0
+  OK: event_time_zero(k) = round(k * 1e9 / 14) ns (exact)
+  OK: periods of 71428571 or 71428572 ns; 14 pulses = 1 s exactly
+detection pulse and time offset of single neutrons
+  OK: single neutrons: pulse = last event_time_zero not later than event_time_zero(k) + t, offset = the rest; slower than a period -> a later frame; beyond the last pulse -> cyclic wrap
+  OK: 20000 random neutrons (up to 4 periods): pulse, offset, wraps exact
+  OK: time offsets in [0, period)
+  OK: integer ns (int64)
+  OK: error for negative times
+  OK: a fixed time below one period: the same time offset in every pulse
+  OK: a fixed time of 1.4 periods: offset = t - period (+-1 ns rounding of the pulse times)
+rate conservation and counting
+  OK: expected counts = sum(w) * T
+  OK: drawn total = expected within 5 sigma
+  OK: multiplicities
+  OK: fractions of events and expected counts with w*T > 1
+  OK: warning for many counts from w*T > 1
+  OK: no warning for w*T << 1
+  OK: mean drawn total over 200 seeds = sum(w) * T (5 sigma)
+  OK: unit counting: one per event
+  OK: unit counting: T = 1 / w by default
+  OK: unit counting: error for w*T != 1
+  OK: unit counting: tolerance
+pulse assignment statistics
+  OK: no event lost (wrapping)
+  OK: events per pulse uniform (chi2 test, also the first pulses that receive the wrapped events)
+  OK: number of wrapped events = sum(frames crossed) / N (5 sigma)
+  OK: each detection event repeated multiplicity times
+grouping by pulse (event_index)
+  OK: event_index, event_time_zero (sorted), events per pulse (sorted by time offset), only pulses with events
+  OK: event_index, event_time_zero (sorted), events per pulse (sorted by time offset), every pulse (also empty ones)
+  OK: no events: empty arrays
+McStas monitor files
+  OK: xlimits and the unit of the xlabel (us)
+  OK: edges from the bin centres (s)
+  OK: error without a time unit (centres >= 1)
+  OK: the unit given (ms)
+  OK: error when the centres do not fit the xlimits
+  OK: error for negative intensities
+  OK: monitor counts: Poisson(rate * T * efficiency)
+  OK: monitor times [ms] within the bins
+  OK: monitor counts per bin
+reproducibility
+  OK: the same seed: identical events
+  OK: another seed: other events

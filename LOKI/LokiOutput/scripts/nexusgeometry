@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+# Pixel positions of a LoKI NeXus file vs the simulated geometry, see LokiOutput/python/NexusGeometry.py
+import LokiOutput.NexusGeometry
+LokiOutput.NexusGeometry.main()

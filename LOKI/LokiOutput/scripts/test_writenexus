@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+
+# The NeXus event output (sb_lokioutput_writenexus) from synthetic inputs (LokiOutput.NexusTestUtils: a detection file
+# as written by the analysis, a small LoKI-like template with the file writer's structure, McStas monitor files): the
+# events of the banks and monitors (pixel ids, times, pulses, event_index, dtypes), the template content (NXlogs reduced
+# to one entry, the carriage, the source, sample and monitor positions, NXuser dropped, all event data replaced), the
+# provenance, the counting modes and seeds, the errors, a file without a template, a file with monitors only, the
+# options --pixel-positions and --carriage, and the geometry check (sb_lokioutput_nexusgeometry: the straw order).
+# No Geant4 run, no esssans (the end-to-end check with esssans is outside dgcode). Only OK/FAILED lines in the log.
+
+python3 - <<'EOF'
+import subprocess
+import sys
+
+import h5py
+import numpy as np
+
+import LokiOutput.NexusEvents as NE
+import LokiOutput.NexusGeometry as NG
+import LokiOutput.NexusOutput as NO
+import LokiOutput.NexusTestUtils as U
+
+failed = False
+def check(ok, message):
+    global failed
+    print(f"  {'OK' if ok else 'FAILED'}: {message}")
+    failed |= not bool(ok)
+
+def writenexus(*args):
+    return subprocess.run(['sb_lokioutput_writenexus', *args], capture_output=True, text=True)
+
+def events(f, path):
+    g = f[path]
+    return {k: g[k][()] for k in ('event_id', 'event_time_offset', 'event_time_zero', 'event_index')}
+
+geometry = NG.given_geometry(9.985615, '2026-September-SAM-606', 512)
+positions, helper = NG.simulated_pixel_positions(geometry)
+U.write_template('template.hdf', helper, 512, positions)
+rng = np.random.default_rng(2026)
+offsets = [helper.getBankPixelOffset(b) for b in range(9)]
+# detection events: bank 0 (realistic times, also slower than one period), bank 5 and the last pixel of bank 8
+pid0, t0, _ = U.realistic_detections(helper, 3000, rng, wavelength=(3.0, 11.0))
+pid = np.concatenate([pid0, offsets[5] + rng.integers(0, 1000, 200), [helper.getTotalNumberOfPixels() - 1]])
+tms = np.concatenate([t0, rng.uniform(5, 60, 200), [150.0]])
+U.write_detection_file('det_unit.mcpl', pid, tms, np.full(pid.size, 0.5), U.detection_user_data(geometry))
+edges = np.linspace(0, 0.1, 101)
+U.write_mcstas_1d('m1.t', edges, np.full(100, 1e7))
+U.write_mcstas_1d('m3.t', edges * 1e6, np.full(100, 1e5), unit='us', with_xlimits=False)
+
+print('unit counting (w*T = 1), template, monitors')
+r = writenexus('det_unit.mcpl', '--template', 'template.hdf', '-o', 'unit.hdf', '--counting', 'unit',
+               '--monitor', 'm1', 'm1.t', '--monitor', 'm3', 'm3.t', '--monitor-z', 'm1', '-8.101',
+               '--source-distance', '23.531', '--monitor-efficiency', 'm3', '1e-3', 'run=test')
+check(r.returncode == 0 and 'T = 2 s, 28 pulses' in r.stdout, 'written (T = 1/w = 2 s: 28 pulses)')
+start = NO.iso_to_ns('2026-10-23T12:51:49.503Z')
+with h5py.File('unit.hdf') as f, h5py.File('template.hdf') as t:
+    e = f['entry']
+    ids, times = [], []
+    ok = True
+    for b in range(9):
+        path = f'entry/instrument/loki_detector_{b}/detector_events'
+        ev = events(f, path)
+        ok &= all(ev[k].dtype == t[path][k].dtype for k in ev)  # the dtypes of the template
+        ok &= ev['event_time_offset'].min(initial=0) >= 0 and ev['event_time_offset'].max(initial=0) < 71_428_572
+        ok &= np.all(np.diff(ev['event_time_zero'].astype(np.int64)) > 0) and np.all(np.diff(ev['event_index']) > 0)
+        ok &= ev['event_index'].size == ev['event_time_zero'].size and (ev['event_index'].size == 0 or ev['event_index'][0] == 0)
+        pulse_of = np.repeat(np.arange(ev['event_index'].size), np.diff(np.append(ev['event_index'], ev['event_id'].size)))
+        absolute = ev['event_time_zero'].astype(np.int64)[pulse_of] - start + ev['event_time_offset']
+        ids.append(ev['event_id'].astype(np.int64))
+        times.append(absolute)
+        ok &= dict(f[path]['event_time_offset'].attrs) == dict(t[path]['event_time_offset'].attrs)
+        ok &= f[path]['cue_index'].shape == (0,)
+    check(ok, 'banks: template dtypes and attributes, sorted pulses, event_index, time offsets in [0, period), cue_index emptied')
+    ids, times = np.concatenate(ids), np.concatenate(times)
+    check(sorted(ids.tolist()) == sorted((pid + 1).tolist()), 'event_id = pixel id + 1 (= detector_number), one event '
+          'per detection event, in the bank of the pixel')
+    check(all(np.isin(ids_b, f[f'entry/instrument/loki_detector_{b}/detector_number'][()]).all() for b, ids_b in
+              enumerate([f[f'entry/instrument/loki_detector_{b}/detector_events/event_id'][()] for b in range(9)])),
+          'every event_id is a detector_number of its bank')
+    etz = set(NE.pulse_times_ns(28)[:28].tolist())
+    # absolute time = event_time_zero(emission pulse) + t, modulo the 2 s of the run (cyclic wrap)
+    by_id = {}
+    for i, a in zip(ids, times):
+        by_id.setdefault(int(i), []).append(int(a))
+    ok = True
+    for p, tm in zip(pid, tms.astype(np.float32)):  # the detection files store single precision
+        t_ns = int(np.rint(np.float64(tm) * 1e6))
+        candidates = by_id[int(p) + 1]
+        match = [a for a in candidates if (a - t_ns) % (2 * 10**9) in etz]
+        ok &= bool(match)
+        if match:
+            candidates.remove(match[0])
+    check(ok, 'event_time_zero + event_time_offset = event_time_zero(emission pulse) + detection time (mod the run)')
+    check(f['entry/instrument/loki_detector_8/detector_events/event_id'][()].tolist() == [helper.getTotalNumberOfPixels()],
+          'the last pixel of bank 8 (detection time 150 ms: two periods later)')
+    for name, eff, n_expected in (('beam_monitor_m1', 1e-5, 1e9 * 2 * 1e-5), ('beam_monitor_m3', 1e-3, 1e7 * 2 * 1e-3)):
+        ev = events(f, f'entry/instrument/{name}/monitor_events')
+        check(abs(ev['event_id'].size - n_expected) < 5 * np.sqrt(n_expected) and ev['event_time_offset'].max() < 71_428_572,
+              f'{name}: Poisson(rate * T * efficiency {eff:g}) events')
+    check(all(f[f'entry/instrument/beam_monitor_m{i}/monitor_events/event_id'].shape == (0,) for i in (0, 2, 4)),
+          'other monitors: empty event data')
+    log = f['entry/instrument/detector_carriage/value']
+    check(log['value'][()].tolist() == [4999.96] and log['time'][()].tolist() == [start] and log['alarm_time'].shape == (0,)
+          and log['alarm_severity'].shape == (0,) and log['cue_index'].shape == (0,) and log['average_value'][()] == 4999.96,
+          'NXlog with several entries: the value at the template start, one entry at the run start, extra series emptied')
+    motion = f['entry/instrument/detector_carriage/transformations/motion']
+    check(motion['value'][()].tolist() == [4999.96], 'empty NXlog of a transformation: the positioner value')
+    check(np.allclose(NG.component_position(f, '/entry/instrument/source'), [0, 0, -23.531])
+          and np.allclose(NG.component_position(f, '/entry/instrument/beam_monitor_m1'), [0, 0, -8.101])
+          and np.allclose(NG.component_position(f, '/entry/instrument/beam_monitor_m3'), [0, 0, 0.2], atol=1e-7)
+          and np.allclose(NG.component_position(f, '/entry/sample'), 0), 'source, monitor and sample positions')
+    check('user_Someone' not in e and e['start_time'][()].decode() == '2026-10-23T12:51:49.503Z'
+          and e['end_time'][()].decode() == '2026-10-23T12:51:51.503Z', 'NXuser dropped; start and end time')
+    sim = e['simulation']
+    check(sim['counting'][()].decode() == 'unit' and sim['measurement_time_s'][()] == 2.0 and sim['pulses'][()] == 28
+          and sim['source_distance_m'][()] == 23.531 and sim['run'][()].decode() == 'test'
+          and 'det_unit.mcpl' in sim['detection_files'][()].decode() and 'geometry_check_bank0' in sim
+          and sim['total_output_events'][()] == pid.size, 'provenance in /entry/simulation')
+    _, p0 = NG.pixel_positions(f, '/entry/instrument/loki_detector_0')
+    check(np.abs(p0 - positions[:offsets[1]]).max() < 1e-5, 'bank 0 positions through the carriage chain = template')
+
+print('poisson counting, seeds')
+w = rng.exponential(0.2, pid.size)
+U.write_detection_file('det_w.mcpl', pid, tms, w, U.detection_user_data(geometry))
+common = ('--template', 'template.hdf', '-T', '10', '--no-geometry-check')
+r1, r2, r3 = (writenexus('det_w.mcpl', *common, '-o', f'p{i}.hdf', '--seed', s) for i, s in ((1, '7'), (2, '7'), (3, '8')))
+with h5py.File('p1.hdf') as a, h5py.File('p2.hdf') as b, h5py.File('p3.hdf') as c:
+    path = 'entry/instrument/loki_detector_0/detector_events'
+    ea, eb, ec = events(a, path), events(b, path), events(c, path)
+    check(r1.returncode == 0 and all(np.array_equal(ea[k], eb[k]) for k in ea), 'the same seed: the same file events')
+    check(not all(ea[k].shape == ec[k].shape and np.array_equal(ea[k], ec[k]) for k in ea), 'another seed: other events')
+    n = sum(a[f'entry/instrument/loki_detector_{bk}/detector_events/event_id'].size for bk in range(9))
+    expected = w.sum() * 10
+    check(abs(n - expected) < 5 * np.sqrt(expected) and np.isclose(a['entry/simulation/total_expected_events'][()], expected, rtol=1e-5),
+          'events = Poisson(sum(w) * T)')
+check('w*T > 1' in r1.stdout, 'the share of events with w*T > 1 reported')
+
+print('errors')
+r = writenexus('det_w.mcpl', '--template', 'template.hdf', '-o', 'bad.hdf', '--counting', 'unit', '-T', '2')
+check(r.returncode != 0 and 'use --counting poisson' in r.stderr, 'unit counting of weighted events: error')
+r = writenexus('det_unit.mcpl', '--template', 'template.hdf', '-o', 'bad.hdf')
+check(r.returncode != 0 and 'measurement time' in r.stderr, 'poisson counting without -T: error')
+g256 = NG.given_geometry(9.985615, '2026-September-SAM-606', 256)
+U.write_detection_file('det256.mcpl', [0, 5], [10.0, 20.0], [1.0, 1.0], U.detection_user_data(g256))
+r = writenexus('det256.mcpl', '--template', 'template.hdf', '-o', 'bad.hdf', '-T', '1')
+check(r.returncode != 0 and 'analysis_straw_pixel_number=512' in r.stderr, 'another pixel number than the template: error')
+r = writenexus('det256.mcpl', 'det_unit.mcpl', '--template', 'template.hdf', '-o', 'bad.hdf', '-T', '1')
+check(r.returncode != 0 and 'another geometry' in r.stderr, 'detection files of different geometries: error')
+
+print('several detection files, monitors only, no template')
+r = writenexus('det_unit.mcpl', 'det_unit.mcpl', '--template', 'template.hdf', '-o', 'two.hdf', '--counting', 'poisson',
+               '-T', '2', '--no-geometry-check')
+with h5py.File('two.hdf') as f:
+    check(r.returncode == 0 and f['entry/simulation/total_sum_weights_n_per_s'][()] == pid.size,
+          'two detection files: the weights added up')
+r = writenexus('--template', 'template.hdf', '-o', 'empty.hdf', '-T', '1', '--monitor', 'm1', 'm1.t')
+with h5py.File('empty.hdf') as f:
+    check(r.returncode == 0 and all(f[f'entry/instrument/loki_detector_{b}/detector_events/event_id'].shape == (0,)
+                                    and f[f'entry/instrument/loki_detector_{b}/detector_events/event_index'].shape == (0,)
+                                    for b in range(9))
+          and f['entry/instrument/beam_monitor_m1/monitor_events/event_id'].size > 0,
+          'no detection file (empty beam run): empty detector event data, monitor events')
+r = writenexus('det_unit.mcpl', '--no-template', '-o', 'minimal.hdf', '--counting', 'unit', '--monitor', 'm1', 'm1.t')
+with h5py.File('minimal.hdf') as f:
+    ok = r.returncode == 0
+    for b in range(9):
+        ids_b, p = NG.pixel_positions(f, f'/entry/instrument/loki_detector_{b}')
+        ok &= np.abs(p - positions[offsets[b]:offsets[b] + ids_b.size]).max() < 1e-6
+    check(ok and 'pixel_shape' in f['entry/instrument/loki_detector_0']
+          and np.allclose(NG.component_position(f, '/entry/instrument/beam_monitor_m1'), [0, 0, -8.4]),
+          'without a template: the simulated pixel centres, pixel shapes, monitors')
+
+print('pixel positions, carriage, geometry check')
+reversed_positions = positions.copy()
+for b in range(9):
+    n = helper.getNumberOfPixels(b)
+    local = np.arange(n)
+    straw = local // 512 % 7
+    other = local + (6 - 2 * straw) * 512  # the same tube and pixel, straw 6 - s
+    reversed_positions[offsets[b]:offsets[b] + n] = positions[offsets[b] + other]
+U.write_template('template_rev.hdf', helper, 512, reversed_positions)
+r = subprocess.run(['sb_lokioutput_nexusgeometry', 'template_rev.hdf', 'det_unit.mcpl'], capture_output=True, text=True)
+rows = [line.split() for line in r.stdout.splitlines() if line.strip()[:1].isdigit()]
+check(r.returncode == 0 and len(rows) == 9 and all('straws reversed' in line for line in r.stdout.splitlines()[2:]),
+      'geometry check: a template with the reversed straw order is recognised')
+r = writenexus('det_unit.mcpl', '--template', 'template_rev.hdf', '-o', 'simpos.hdf', '--counting', 'unit',
+               '--pixel-positions', 'simulation')
+with h5py.File('simpos.hdf') as f:
+    ok = r.returncode == 0
+    for b in range(9):
+        ids_b, p = NG.pixel_positions(f, f'/entry/instrument/loki_detector_{b}')
+        ok &= np.abs(p - positions[offsets[b]:offsets[b] + ids_b.size]).max() < 1e-5
+    check(ok and 'pixels per straw' in r.stdout and ' 0.00 ' in r.stdout,
+          '--pixel-positions simulation: the pixel offsets give the simulated pixel centres')
+r = writenexus('det_unit.mcpl', '--template', 'template.hdf', '-o', 'car.hdf', '--counting', 'unit', '--carriage', '4985.81')
+with h5py.File('car.hdf') as f:
+    _, p = NG.pixel_positions(f, '/entry/instrument/loki_detector_0')
+    _, p1 = NG.pixel_positions(f, '/entry/instrument/loki_detector_1')
+    check(r.returncode == 0 and np.allclose(p[:, 2] - positions[:offsets[1], 2], -0.01415, atol=1e-6)
+          and np.abs(p1 - positions[offsets[1]:offsets[2]]).max() < 1e-5
+          and f['entry/simulation/detector_carriage_mm'][()] == 4985.81,
+          '--carriage: bank 0 moved by the difference, the other banks not')
+sys.exit(1 if failed else 0)
+EOF

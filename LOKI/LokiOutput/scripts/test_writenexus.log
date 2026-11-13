@@ -1,0 +1,34 @@
+unit counting (w*T = 1), template, monitors
+  OK: written (T = 1/w = 2 s: 28 pulses)
+  OK: banks: template dtypes and attributes, sorted pulses, event_index, time offsets in [0, period), cue_index emptied
+  OK: event_id = pixel id + 1 (= detector_number), one event per detection event, in the bank of the pixel
+  OK: every event_id is a detector_number of its bank
+  OK: event_time_zero + event_time_offset = event_time_zero(emission pulse) + detection time (mod the run)
+  OK: the last pixel of bank 8 (detection time 150 ms: two periods later)
+  OK: beam_monitor_m1: Poisson(rate * T * efficiency 1e-05) events
+  OK: beam_monitor_m3: Poisson(rate * T * efficiency 0.001) events
+  OK: other monitors: empty event data
+  OK: NXlog with several entries: the value at the template start, one entry at the run start, extra series emptied
+  OK: empty NXlog of a transformation: the positioner value
+  OK: source, monitor and sample positions
+  OK: NXuser dropped; start and end time
+  OK: provenance in /entry/simulation
+  OK: bank 0 positions through the carriage chain = template
+poisson counting, seeds
+  OK: the same seed: the same file events
+  OK: another seed: other events
+  OK: events = Poisson(sum(w) * T)
+  OK: the share of events with w*T > 1 reported
+errors
+  OK: unit counting of weighted events: error
+  OK: poisson counting without -T: error
+  OK: another pixel number than the template: error
+  OK: detection files of different geometries: error
+several detection files, monitors only, no template
+  OK: two detection files: the weights added up
+  OK: no detection file (empty beam run): empty detector event data, monitor events
+  OK: without a template: the simulated pixel centres, pixel shapes, monitors
+pixel positions, carriage, geometry check
+  OK: geometry check: a template with the reversed straw order is recognised
+  OK: --pixel-positions simulation: the pixel offsets give the simulated pixel centres
+  OK: --carriage: bank 0 moved by the difference, the other banks not
