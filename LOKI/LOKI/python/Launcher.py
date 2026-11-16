@@ -22,8 +22,8 @@ def launch(geo, extra_generators=None, user_data=None):
     launcher.addParameterBoolean('primary_only',False)
     launcher.addParameterString('cone_view', 'no') # 'min' or 'max' Only for visual confirmation of the cone_opening_min_deg/cone_opening_deg angle for floodSource simulation
     launcher.addParameterBoolean('geantino', False) # use geantinos instead of neutrons (for visualisation)
+    launcher.addParameterBoolean('gravity',False) # gravity for the neutrons (-y, 9.80665 m/s2; G4GravityHelper)
     ## Unused options ##
-    # launcher.addParameterBoolean('gravity',False)
     # launcher.addParameterBoolean('addgeantinoes',False)
 
     #geometry:
@@ -147,10 +147,12 @@ def launch(geo, extra_generators=None, user_data=None):
         import G4CollectFilters.StepFilterPrimary as F
         launcher.setFilter(F.create())
 
-    # #gravity
-    # if launcher.getParameterBoolean('gravity'):
-    #     import G4GravityHelper.NeutronGravity as ng
-    #     ng.enableNeutronGravity(launcher)
+    #gravity
+    if launcher.getParameterBoolean('gravity'):
+        import G4GravityHelper.NeutronGravity as ng
+        #No step limiter (steplim=0): the helper adds a G4StepLimiter after the initialisation, which segfaults when
+        #G4NCrystal has replaced the hadronic elastic process of neutrons (NCrystal materials, as in this geometry)
+        ng.enableNeutronGravity(launcher, steplim=0)
 
     # if launcher.getParameterBoolean('addgeantinoes'):
     #     import G4GeantinoInserter
