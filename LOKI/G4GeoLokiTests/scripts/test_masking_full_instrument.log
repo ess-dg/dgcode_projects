@@ -1,37 +1,43 @@
 25088 pixels aimed at (4 per straw), rear bank at 5 m
 counter all_geantino: 25088
 counter geantino_in_mask: 3992
-bank 0: 6272 pixels, 4790 masked (76.4 %), detector numbers 1..6272, file sha256 a0bd94c9f69c5a42
-bank 1: 1792 pixels, 140 masked (7.8 %), detector numbers 6273..8064, file sha256 14ba26a981e0be87
-bank 2: 1344 pixels, 116 masked (8.6 %), detector numbers 8065..9408, file sha256 1a06a70094ce03ff
-bank 3: 1792 pixels, 140 masked (7.8 %), detector numbers 9409..11200, file sha256 63bf762eb9b8b77d
-bank 4: 1344 pixels, 116 masked (8.6 %), detector numbers 11201..12544, file sha256 7cc452e3ad046df2
-bank 5: 3136 pixels, 100 masked (3.2 %), detector numbers 12545..15680, file sha256 c77f578b42890ae9
-bank 6: 3584 pixels, 1345 masked (37.5 %), detector numbers 15681..19264, file sha256 ac10e8360abe09b5
-bank 7: 2240 pixels, 160 masked (7.1 %), detector numbers 19265..21504, file sha256 318ed01150c869e4
-bank 8: 3584 pixels, 1124 masked (31.4 %), detector numbers 21505..25088, file sha256 1d541d86f864e197
+counter aimed_straw_reached_unabsorbed: 16705
+counter aimed_straw_absorbed_or_missed: 8383
+counter aimed_straw_entered_in_other_pixel: 0
+bank 0: 6272 pixels, 4796 masked (76.5 %), detector numbers 1..6272, file sha256 5e35eaedc9d2b6e5
+bank 1: 1792 pixels, 164 masked (9.2 %), detector numbers 6273..8064, file sha256 3e7d63811ba611e5
+bank 2: 1344 pixels, 136 masked (10.1 %), detector numbers 8065..9408, file sha256 2f39c129e21d6129
+bank 3: 1792 pixels, 164 masked (9.2 %), detector numbers 9409..11200, file sha256 041f866fe5fd1998
+bank 4: 1344 pixels, 136 masked (10.1 %), detector numbers 11201..12544, file sha256 24538ae2c91b5ae5
+bank 5: 3136 pixels, 120 masked (3.8 %), detector numbers 12545..15680, file sha256 ee52bc8eaa2294c1
+bank 6: 3584 pixels, 1402 masked (39.1 %), detector numbers 15681..19264, file sha256 66be55da0feb7a92
+bank 7: 2240 pixels, 176 masked (7.9 %), detector numbers 19265..21504, file sha256 238c0004d9fcc306
+bank 8: 3584 pixels, 1289 masked (36.0 %), detector numbers 21505..25088, file sha256 689dc19917eca36b
 ==========================================================================================
 bank_calibration=2026-September-SAM-606
 25088 pixels aimed at (4 per straw), rear bank at 5 m
 counter all_geantino: 25088
 counter geantino_in_mask: 4012
-bank 0: 6272 pixels, 4790 masked (76.4 %), detector numbers 1..6272, file sha256 a0bd94c9f69c5a42
-bank 1: 1792 pixels, 152 masked (8.5 %), detector numbers 6273..8064, file sha256 57d68f0a1f3079bd
-bank 2: 1344 pixels, 124 masked (9.2 %), detector numbers 8065..9408, file sha256 b73328e5669c328f
-bank 3: 1792 pixels, 140 masked (7.8 %), detector numbers 9409..11200, file sha256 63bf762eb9b8b77d
-bank 4: 1344 pixels, 116 masked (8.6 %), detector numbers 11201..12544, file sha256 7cc452e3ad046df2
-bank 5: 3136 pixels, 104 masked (3.3 %), detector numbers 12545..15680, file sha256 094773eda0439895
-bank 6: 3584 pixels, 1382 masked (38.6 %), detector numbers 15681..19264, file sha256 5baeae20339e6a1d
-bank 7: 2240 pixels, 159 masked (7.1 %), detector numbers 19265..21504, file sha256 33539cdc50ad2d9c
-bank 8: 3584 pixels, 1047 masked (29.2 %), detector numbers 21505..25088, file sha256 3acecfa55d34355a
+counter aimed_straw_reached_unabsorbed: 16702
+counter aimed_straw_absorbed_or_missed: 8386
+counter aimed_straw_entered_in_other_pixel: 0
+bank 0: 6272 pixels, 4798 masked (76.5 %), detector numbers 1..6272, file sha256 15c48b2fc3e8d827
+bank 1: 1792 pixels, 172 masked (9.6 %), detector numbers 6273..8064, file sha256 1f77da715e3612e3
+bank 2: 1344 pixels, 140 masked (10.4 %), detector numbers 8065..9408, file sha256 737a11286926a6b6
+bank 3: 1792 pixels, 164 masked (9.2 %), detector numbers 9409..11200, file sha256 041f866fe5fd1998
+bank 4: 1344 pixels, 136 masked (10.1 %), detector numbers 11201..12544, file sha256 24538ae2c91b5ae5
+bank 5: 3136 pixels, 120 masked (3.8 %), detector numbers 12545..15680, file sha256 6a63c158a4c46ff6
+bank 6: 3584 pixels, 1434 masked (40.0 %), detector numbers 15681..19264, file sha256 ce193fd08b363783
+bank 7: 2240 pixels, 172 masked (7.7 %), detector numbers 19265..21504, file sha256 ff9fa1f3903df783
+bank 8: 3584 pixels, 1250 masked (34.9 %), detector numbers 21505..25088, file sha256 ddd135c665925f39
 Masked pixels with the SAM-606 calibration compared with the nominal geometry:
-  bank 0: 0 more masked, 0 no longer masked
-  bank 1: 12 more masked, 0 no longer masked
-  bank 2: 8 more masked, 0 no longer masked
+  bank 0: 2 more masked, 0 no longer masked
+  bank 1: 8 more masked, 0 no longer masked
+  bank 2: 4 more masked, 0 no longer masked
   bank 3: 0 more masked, 0 no longer masked
   bank 4: 0 more masked, 0 no longer masked
-  bank 5: 4 more masked, 0 no longer masked
-  bank 6: 38 more masked, 1 no longer masked
-  bank 7: 7 more masked, 8 no longer masked
-  bank 8: 1 more masked, 78 no longer masked
+  bank 5: 4 more masked, 4 no longer masked
+  bank 6: 32 more masked, 0 no longer masked
+  bank 7: 4 more masked, 8 no longer masked
+  bank 8: 2 more masked, 41 no longer masked
 checks performed: 78, failures: 0

@@ -6,8 +6,19 @@ def launch(geo):
 
     launcher.addParameterInt("analysis_straw_pixel_number", 256)
     launcher.addParameterDouble("gen_x_offset_meters", 0.0)
+    launcher.addParameterDouble("gen_y_offset_meters", 0.0)
     launcher.addParameterBoolean('masking_only',False)
     launcher.addParameterInt('aiming_bank_id',-1) #aim only at a certain bank
+    # gravity for neutrons (default; particle_type=neutron, with the empty physics list: no interactions): G4GravityHelper,
+    # and the generator aims along the parabola (gravity_aiming); gravity=no for geantinos
+    launcher.addParameterBoolean('gravity',True)
+    # masking rule of the analysis: "aimed" (a pixel is seen only if the particle aimed at it reaches its straw
+    # unabsorbed; conservative: with the corner aim points, partially lit pixels are masked) or "any" (old: a pixel is
+    # seen if any particle enters it unabsorbed)
+    launcher.addParameterString('masking_rule', 'aimed')
+
+    #physics: none by default (the neutrons only fly, under gravity, through the geometry; -l overrides)
+    launcher.setPhysicsList('PL_Empty')
 
     #geometry:
     launcher.setGeo(geo)
@@ -17,15 +28,23 @@ def launch(geo):
     gen = Gen()
     gen.exposeParameter("rear_detector_distance_m",geo,"geo_rear_detector_distance_m")
     gen.gen_x_offset_meters = launcher.getParameterDouble('gen_x_offset_meters')
+    gen.gen_y_offset_meters = launcher.getParameterDouble('gen_y_offset_meters')
     gen.aiming_bank_id = launcher.getParameterInt('aiming_bank_id')
     if geo.hasParameterString("bank_calibration"):
         gen.exposeParameter("bank_calibration",geo,"geo_bank_calibration") #aim at the pixels of the calibrated banks
     launcher.setGen(gen)
 
+    if launcher.getParameterBoolean('gravity'):
+        gen.gravity_aiming = True # the generator checks that particle_type=neutron (gravity_aiming=no: straight aiming, for tests)
+        import G4GravityHelper.NeutronGravity as ng
+        ng.enableNeutronGravity(launcher, steplim=0) # no step limiter (as in the LOKI Launcher: it segfaults with G4NCrystal)
+
     def addUserData():
       launcher.setUserData("analysis_straw_pixel_number", str(launcher.getParameterInt('analysis_straw_pixel_number')))
       launcher.setUserData("rear_detector_distance_m", str(launcher.getGeo().getParameterDouble("rear_detector_distance_m")))
       launcher.setUserData("aiming_bank_id", str(launcher.getParameterInt('aiming_bank_id')))
+      launcher.setUserData("masking_rule", launcher.getParameterString('masking_rule'))
+      launcher.setUserData("aiming_straw_pixel_number", str(gen.aiming_straw_pixel_number))
       for key, value in LokiAim.bankPlacementUserData(launcher.getGeo()).items():
         launcher.setUserData(key, value)
 

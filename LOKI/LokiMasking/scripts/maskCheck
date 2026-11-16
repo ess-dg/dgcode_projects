@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Smoothness check of a LoKI mask file (Mantid-style XML, as written by MaskFileCreator / maskMerger).
+
+The shadows of the masks and panels are smooth, so in a clean mask file, for every bank, tube layer and straw position
+in the tube, the image [tube in the layer, pixel along the straw] has
+  - at most one lit (unmasked) area, and
+  - no masked area that does not reach a straw end (a "masked hole" inside the lit area).
+Anything else is reported, with the detector ids, as a pixel group to look at (exit code 1 if there is any)."""
+
+import argparse
+import re
+import sys
+import numpy as np
+from scipy import ndimage
+import G4GeoLoki.LokiAimHelper as LokiAim
+
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+parser.add_argument('maskfile', help='mask file (XML)')
+parser.add_argument('-p', '--pixels-in-straw', type=int, default=512, help='pixels per straw (default 512)')
+parser.add_argument('-n', '--max-print', type=int, default=20, help='groups printed per bank (default 20)')
+args = parser.parse_args()
+
+LAYERS, STRAWS = 4, 7   # tube layers per bank, straws per tube; tubes are numbered layer by layer
+text = open(args.maskfile).read()
+masked = np.array(sorted(int(x) for g in re.findall(r'<detids>(.*?)</detids>', text, re.S) for x in re.findall(r'\d+', g)))
+helper = LokiAim.AimHelper(5.0 * 1000, args.pixels_in_straw, 9)   # the pixel numbering does not depend on the distance
+npx = args.pixels_in_straw
+offset0 = 1   # detector ids start at 1 (pixel id + 1), as in the mask files
+total = 0
+print(f'{args.maskfile}: {masked.size} masked pixels')
+for bank in range(9):
+    first, n = helper.getBankPixelOffset(bank), helper.getNumberOfPixels(bank)
+    ids = np.arange(first, first + n) + offset0
+    img_all = np.isin(ids, masked).reshape(LAYERS, -1, STRAWS, npx)
+    groups = []
+    for layer in range(LAYERS):
+        for straw in range(STRAWS):
+            img = img_all[layer, :, straw, :]
+            lit, nlit = ndimage.label(~img)
+            if nlit > 1:
+                sizes = ndimage.sum(~img, lit, range(1, nlit + 1))
+                for c in np.argsort(sizes)[:-1] + 1:    # all but the largest lit area
+                    groups.append(('extra lit area', layer, straw, np.nonzero(lit == c)))
+            msk, nmsk = ndimage.label(img)
+            for c in range(1, nmsk + 1):
+                t, p = np.nonzero(msk == c)
+                if p.min() > 0 and p.max() < npx - 1:    # a shadow reaches a straw end
+                    groups.append(('masked hole', layer, straw, (t, p)))
+    total += len(groups)
+    print(f'bank {bank}: {img_all.sum()} masked of {n}, {len(groups)} suspicious groups')
+    ntube = img_all.shape[1]
+    for what, layer, straw, (t, p) in groups[:args.max_print]:
+        d = ((first + ((layer * ntube + t) * STRAWS + straw) * npx + p) + offset0)
+        print(f'   {what}: {t.size} pixels, layer {layer}, straw {straw}, tubes in layer {sorted(set(t.tolist()))[:5]}, '
+              f'pixels along the straw {p.min()}-{p.max()}, detector ids {d[:3].tolist()}{"..." if d.size > 3 else ""}')
+print(f'total: {total} suspicious groups')
+sys.exit(1 if total else 0)

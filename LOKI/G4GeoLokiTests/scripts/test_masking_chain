@@ -40,7 +40,7 @@ def run_case(title, bank, layer, row, nevts, extra_args):
     print('=' * 100)
     d = f'run_bank{bank}'
     os.makedirs(d, exist_ok=True)
-    args = ['-lPL_Empty', f'-n{nevts}', f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
+    args = ['-lPL_Empty', 'particle_type=geantino', 'gravity=no', f'-n{nevts}', f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
             f'aiming_bank_id={bank}', f'aiming_pixel_id_min={first}', 'rear_detector_distance_m=5'] + extra_args
     sim = subprocess.run(['sb_lokimasking_sim'] + args, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if not chk.check(sim.returncode == 0, f'simulation failed:\n{sim.stdout[-3000:]}'):
@@ -105,7 +105,7 @@ def calibration_case():
         f.write('\n'.join(lines) + '\n')
     first = (112 * 7 + 3) * n  # bank 0, front layer middle row, centre straw: 14 straws of geantinos
     nevts = 14 * 7 * n
-    sim = subprocess.run(['sb_lokimasking_sim', '-lPL_Empty', f'-n{nevts}', f'aiming_straw_pixel_number={n}',
+    sim = subprocess.run(['sb_lokimasking_sim', '-lPL_Empty', 'particle_type=geantino', 'gravity=no', f'-n{nevts}', f'aiming_straw_pixel_number={n}',
                           f'analysis_straw_pixel_number={n}', 'aiming_bank_id=0', f'aiming_pixel_id_min={first}',
                           'rear_detector_distance_m=5', f'bank_calibration={path}'],
                          cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -118,31 +118,42 @@ def calibration_case():
     hc = sh.HistCollection(os.path.join(d, 'bcsloki_masking.shist'))
     c = np.asarray(hc.hist('h_geantino_pixel_enter_masked').contents())
     visible = {int(straw * n + j) for j, straw in np.argwhere(c > 0)}
+    c = np.asarray(hc.hist('h_geantino_pixel_enter').contents())
+    entered = {int(straw * n + j) for j, straw in np.argwhere(c > 0)}
 
     def emulated(calibration):
-        """The visible pixels of the analysis (pixel of the Converter exit point, before any absorber)."""
+        """The visible pixels of the analysis (masking_rule=aimed: the aimed pixel, from the start time in ns, if its
+        particle enters the aimed straw before any absorber) and the entered pixels (pixel of every Converter entry
+        point: the aiming check of the analysis; these depend on the bank placement along the tubes)."""
         pc = TU.PixelCalc(5000.0, n, 9, calibration)
         with captured_fd_output():
             dr = GriffDataRead.GriffDataReader(os.path.join(d, 'loki_masking.griff'))
-        result = set()
+        result, entries = set(), set()
         while dr.loopEvents():
             for trk in dr.primaryTracks:
+                aimed = int(round(trk.startTime()))
+                reached = False
                 absorbed = False
                 for seg in trk.segments:
                     name = seg.volumeName()
                     if not absorbed and name in ABSORBERS:
                         absorbed = True
-                    elif name == 'Converter' and not absorbed:
-                        st = seg.lastStep()
-                        result.add(pc.getPixelId(seg.volumeCopyNumber(5), seg.volumeCopyNumber(3), seg.volumeCopyNumber(1),
-                                                 st.postGlobalX(), st.postGlobalY(), st.postGlobalZ()))
-        return result
+                    elif name == 'Converter':
+                        st = seg.firstStep()
+                        pixel = pc.getPixelId(seg.volumeCopyNumber(5), seg.volumeCopyNumber(3), seg.volumeCopyNumber(1),
+                                              st.preGlobalX(), st.preGlobalY(), st.preGlobalZ())
+                        entries.add(pixel)
+                        if not absorbed and not reached and pixel // n == aimed // n:
+                            result.add(aimed)
+                            reached = True
+        return result, entries
 
-    calibrated, nominal = emulated(path), emulated('nominal-geant4-geometry')
-    chk.check(visible == calibrated, 'the visible pixels of the analysis are not those of the calibration')
-    chk.check(calibrated != nominal, 'the calibration does not change the visible pixels (the test can not fail)')
-    print(f'visible pixels of the analysis = those of the moved placement: {visible == calibrated}; '
-          f'different from the nominal placement: {calibrated != nominal}')
+    (vis_cal, ent_cal), (vis_nom, ent_nom) = emulated(path), emulated('nominal-geant4-geometry')
+    chk.check(visible == vis_cal, 'the visible pixels of the analysis are not those of the emulation')
+    chk.check(entered == ent_cal, 'the entered pixels of the analysis are not those of the calibration')
+    chk.check(ent_cal != ent_nom, 'the calibration does not change the entered pixels (the test can not fail)')
+    print(f'visible pixels of the analysis = emulation: {visible == vis_cal} ({len(visible)} pixels); entered pixels = '
+          f'those of the moved placement: {entered == ent_cal}; different from the nominal placement: {ent_cal != ent_nom}')
 
 
 calibration_case()

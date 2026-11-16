@@ -34,7 +34,8 @@ int main(int argc, char **argv) {
 
   GriffAnaUtils::TrackIterator primary_geantinos(&dr);
   primary_geantinos.addFilter(new GriffAnaUtils::TrackFilter_Primary());
-  primary_geantinos.addFilter(new GriffAnaUtils::TrackFilter_PDGCode(999));
+  // the primaries are geantinos or (for gravity) neutrons tracked with the empty physics list: both pass every volume
+  primary_geantinos.addFilter(new GriffAnaUtils::TrackFilter_PDGCode(999, 2112));
 
   SimpleHists::HistCollection hc;
 
@@ -84,9 +85,33 @@ int main(int argc, char **argv) {
   const int indexOffset = 1; //detector IDs in the IDF (and ICD) file starts from 1 (as opposed to the zero-based numbering in the Geant4 geometry)
   MaskFileCreator masking("maskFile.xml", indexOffset, bankPixelLimits, aiming_bank_id);
 
+  // masking rule (user data masking_rule; GRIFF files from before it: "any"):
+  //  "aimed" (default): a pixel is seen only if the particle AIMED at it (the generator stores the aimed pixel id in the
+  //    start time, in ns) reaches the aimed straw without crossing an absorber first; with the four corners of the
+  //    pixel as aim points (and the union over the sample corners), the pixel is masked unless its whole outline is seen
+  //  "any" (old): a pixel is seen if any particle enters it without crossing an absorber first (partially lit pixels
+  //    can then be unmasked by particles aimed elsewhere)
+  // pixel ids of the hits from the point where the particle ENTERS the converter layer
+  const std::string maskingRule = userData.count("masking_rule") ? userData["masking_rule"] : "any";
+  if (maskingRule != "aimed" && maskingRule != "any") {
+    printf("Error: unknown masking_rule %s\n", maskingRule.c_str());
+    return 1;
+  }
+  const int aimingStrawPixelNumber = userData.count("aiming_straw_pixel_number") ? std::stoi(userData["aiming_straw_pixel_number"]) : strawPixelNumber;
+  if (maskingRule == "aimed" && aimingStrawPixelNumber != strawPixelNumber) {
+    printf("Error: masking_rule=aimed needs aiming_straw_pixel_number == analysis_straw_pixel_number\n");
+    return 1;
+  }
+  printf("Masking rule: %s\n", maskingRule.c_str());
+  auto countAimedReached = h_counters->addCounter("aimed_straw_reached_unabsorbed");
+  auto countAimedNotReached = h_counters->addCounter("aimed_straw_absorbed_or_missed");
+  auto countEntryOtherPixel = h_counters->addCounter("aimed_straw_entered_in_other_pixel");
+
   while (dr.loopEvents()) {
     while (auto trk_geantino = primary_geantinos.next()) {
       countTestGeantino += 1;
+      const long aimedPixelId = std::lround(trk_geantino->startTime() / Units::ns);
+      bool aimedReached = false;
 
       bool geantinoAbsorbed = false;
       bool converterReached = false;
@@ -108,18 +133,34 @@ int main(int argc, char **argv) {
           const int tubeId_conv = seg->volumeCopyNumber(3);
           const int bankId_conv = seg->volumeCopyNumber(5);
 
-          auto step = seg->lastStep();
-          const int pixelId = banks->getPixelId(bankId_conv, tubeId_conv, strawId_conv, step->postGlobalX(), step->postGlobalY(), step->postGlobalZ());
+          auto step = seg->firstStep(); // the entry point into the converter layer
+          const int pixelId = banks->getPixelId(bankId_conv, tubeId_conv, strawId_conv, step->preGlobalX(), step->preGlobalY(), step->preGlobalZ());
 
-          if (!geantinoAbsorbed && !masking.isPixelEntered(pixelId)) {
-            h_geantino_pixel_enter_masked->fill(pixelId % strawPixelNumber, std::floor(pixelId / strawPixelNumber), 1);
-            masking.setPixelEntered(pixelId);
+          if (maskingRule == "any") {
+            if (!geantinoAbsorbed && !masking.isPixelEntered(pixelId)) {
+              h_geantino_pixel_enter_masked->fill(pixelId % strawPixelNumber, std::floor(pixelId / strawPixelNumber), 1);
+              masking.setPixelEntered(pixelId);
+            }
+          }
+          else if (!aimedReached && !geantinoAbsorbed && pixelId / strawPixelNumber == aimedPixelId / strawPixelNumber) {
+            // the aimed straw, reached unabsorbed: the aimed pixel (the aim point) is seen
+            aimedReached = true;
+            if (pixelId != aimedPixelId)
+              countEntryOtherPixel += 1;
+            if (!masking.isPixelEntered(aimedPixelId)) {
+              h_geantino_pixel_enter_masked->fill(aimedPixelId % strawPixelNumber, std::floor(aimedPixelId / strawPixelNumber), 1);
+              masking.setPixelEntered(aimedPixelId);
+            }
           }
           if (!masking.isPixelEnteredAimingCheck(pixelId)) { // check if all pixels are aimed at
             h_geantino_pixel_enter->fill(pixelId % strawPixelNumber, std::floor(pixelId / strawPixelNumber), 1);
             masking.setPixelEnteredAimingCheck(pixelId);
           }
         }
+      }
+      if (maskingRule == "aimed") {
+        if (aimedReached) countAimedReached += 1;
+        else countAimedNotReached += 1;
       }
     }
   }   //end of event loop

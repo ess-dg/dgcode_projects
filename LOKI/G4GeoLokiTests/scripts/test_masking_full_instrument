@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 
 # The production masking chain for the WHOLE instrument (long):
-#   sb_lokimasking_sim: MaskingSourceGen aims one geantino at the AimHelper centre
+#   sb_lokimasking_sim: MaskingSourceGen aims one geantino (particle_type=geantino gravity=no; the default is a
+#   neutron with gravity) at the AimHelper centre
 #   of every pixel of all 9 banks (4 pixels per straw, rear bank at 5 m; the details of the
 #   masking along a straw are tested by test_masking_chain);
 #   sb_lokimasking_ana: pixels entered without crossing an absorber are visible,
@@ -40,7 +41,7 @@ def run(calibration=NOMINAL):
     total = aim.getTotalNumberOfPixels()
     d = 'run_full_instrument' if calibration == NOMINAL else f'run_full_instrument_{calibration}'
     os.makedirs(d, exist_ok=True)
-    args = ['-lPL_Empty', f'-n{total}', '-j1', f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
+    args = ['-lPL_Empty', 'particle_type=geantino', 'gravity=no', f'-n{total}', '-j1', f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
             'rear_detector_distance_m=5', 'masking_only=False']
     args.append(f'bank_calibration={calibration}')  # also used by the aiming (MaskingSourceGen) and the analysis
     if calibration != NOMINAL:

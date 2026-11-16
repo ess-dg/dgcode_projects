@@ -8,6 +8,6 @@
 # (LOKI.OutputSummary: histograms, detection events, mask files).
 
 run() { local name=$1; shift; "$@" > $name.log 2>&1 || { tail -40 $name.log; echo "TEST FAILED: $name"; exit 1; }; }
-run sim sb_lokimasking_sim rear_detector_distance_m=5 aiming_bank_id=0 aiming_pixel_id_min=204283 aiming_straw_pixel_number=1024 analysis_straw_pixel_number=512 beamstop_id=0 with_rear_calibration_mask=True -lPL_Empty
+run sim sb_lokimasking_sim particle_type=geantino gravity=no rear_detector_distance_m=5 aiming_bank_id=0 aiming_pixel_id_min=204283 aiming_straw_pixel_number=1024 analysis_straw_pixel_number=512 beamstop_id=0 with_rear_calibration_mask=True masking_rule=any -lPL_Empty
 run ana sb_lokimasking_ana loki_masking.griff
 python3 -m LOKI.OutputSummary

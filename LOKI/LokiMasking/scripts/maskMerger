@@ -4,9 +4,10 @@ import csv
 import xml.etree.ElementTree as ET
 import argparse
 
-parser = argparse.ArgumentParser(description = 'Merge LOKI maskfiles by reading multiple maskfiles and outputing one that has the intersection of the masked IDs. (Any pixelID that is missing from a file must have been reached by a geantino without going through an absorbing layer.)')
+parser = argparse.ArgumentParser(description = 'Merge LOKI maskfiles by reading multiple maskfiles and outputing one that has the intersection of the masked IDs. (Any pixelID that is missing from a file must have been reached by a geantino without going through an absorbing layer.) With --union: the union of the masked IDs instead (a pixel is masked if it is masked in any file, e.g. for the masks of several source positions, such as the corners of the sample: masked unless it is seen from all of them).')
 parser.add_argument('filenames', nargs = '+',  help = 'Input maskfile names.')
 parser.add_argument('-s', '--savename', required=True, help = 'Output maskfile name.')
+parser.add_argument('-u', '--union', action='store_true', help = 'Union instead of intersection of the masked IDs.')
 args = parser.parse_args()
 
 def intersection(lst1, lst2):
@@ -23,18 +24,20 @@ for index, fileName in enumerate(fileList):
     groupElement = root.find('group')
     detidsElement = groupElement.find('detids')
 
-    idStringList = list(detidsElement.text.split(","))
+    idStringList = [s for s in (detidsElement.text or '').split(",") if s.strip()]
     idList = [int(idString) for idString in idStringList]
 
     if(index == 0):
         idIntersection = idList
+    elif args.union:
+        idIntersection = list(set(idIntersection) | set(idList))
     else:
         idIntersection = intersection(idIntersection, idList)
 
-    print(f'File: {fileName}, number of masked IDs: {len(idStringList)}, intersected IDs so far: {len(idIntersection)}')
+    print(f'File: {fileName}, number of masked IDs: {len(idStringList)}, {"union" if args.union else "intersected"} IDs so far: {len(idIntersection)}')
 
 idIntersection.sort()
-print(f'Final number of masked IDs (intersections): {len(idIntersection)}')
+print(f'Final number of masked IDs ({"union" if args.union else "intersections"}): {len(idIntersection)}')
 
 with open(args.savename, 'w' ) as f:
     f.write('<?xml version="1.0"?>\n')
