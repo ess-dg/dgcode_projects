@@ -24,7 +24,7 @@ for calibration in (None, 'nominal-geant4-geometry'):
     args = ['--bankId', '2', '-n', '2', '--print'] + (['--bankCalibration', calibration] if calibration else [])
     code, out = pixel_file(args)
     data = table(out)
-    aim = LokiAim.AimHelper(5000.0, 2, 9, calibration or LokiAim.DEFAULT_BANK_CALIBRATION)
+    aim = LokiAim.AimHelper(0.0, 2, 9, calibration or LokiAim.DEFAULT_BANK_CALIBRATION)
     first, last = aim.getBankPixelOffset(2), aim.getBankPixelOffset(3)
     expected = np.array([aim.getPixelCentreCoordinates(p) for p in range(first, last)]) / 1000
     ok = (code == 0 and len(data) == last - first and np.array_equal(data[:, 0], np.arange(first, last) + 1)

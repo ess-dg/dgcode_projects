@@ -9,8 +9,8 @@ class LoadLokiDetectionEvents(PythonAlgorithm):
                                       doc="Input detection MCPL file.")
     self.declareProperty('savename', defaultValue="",
                          doc="Output nexus filename base (must be an absolute path), automatically extended by '_detector.nxs' and '_monitor.nxs'") #TODO the . might cause an isse
-    self.declareProperty('rear_detector_distance_m', defaultValue='',
-                         doc="Rear detector distance.")
+    self.declareProperty('detector_carriage_mm', defaultValue='',
+                         doc="Detector carriage position of the rear bank [mm] (0: the 5 m position).")
     self.declareProperty('analysis_straw_pixel_number', defaultValue='',
                          doc="Number of pixels per detector straw.")
     self.declareProperty('detectorWorkspaceTofStart', defaultValue=11000,
@@ -75,7 +75,7 @@ class LoadLokiDetectionEvents(PythonAlgorithm):
     parser.add_argument('filename', help = 'Input detection MCPL file. Assumed to be a path relative to the directory defined by the G4PROC_MCPL_BASEDIR_LOKI environment variable, unless a full path is given.')
     parser.add_argument('-s','--savename', help = 'Output nexus filename base. Automatically extended by "_detector.nxs" and "_monitor.nxs". Assumed to be a path relative to the directory defined by the G4PROC_SAVEDIR_LOKI environment variable, unless a full path is given.')
 
-    parser.add_argument('--rear_detector_distance_m', help = 'Rear detector distance.')
+    parser.add_argument('--detector_carriage_mm', help = 'Detector carriage position of the rear bank [mm] (0: the 5 m position).')
     parser.add_argument('--analysis_straw_pixel_number', help = 'Number of pixels per detector straw.')
     parser.add_argument('--detectorWorkspaceTofStart', default = 11000, type=int, help = 'TOF start for the detector workspace spectra binning. (default: %(default)d microSeconds)')
     parser.add_argument('--detectorWorkspaceTofBinWidth', default = 1000, type=int, help = 'TOF bin width for the detector workspace spectra binning. (default: %(default)d microSeconds)')
@@ -170,7 +170,7 @@ class LoadLokiDetectionEvents(PythonAlgorithm):
         simulatedNeutronNumber = int(args.neutronNumber)
         isFloodSourceSimulation = True
 
-    lokiDefaultParams = {'rear_detector_distance_m':5,
+    lokiDefaultParams = {'detector_carriage_mm':0,
                         'neutron_wavelength_min_aangstrom': 2,
                         'neutron_wavelength_max_aangstrom': 13,
                         'sampling_cone_opening_deg': 49.6,
@@ -182,10 +182,18 @@ class LoadLokiDetectionEvents(PythonAlgorithm):
                         'aiming_bank_id': '876543210'}
     from LokiMantid.paramHandler import ParamHandler
     params = ParamHandler(mcplFile, vars(args), lokiDefaultParams, args.verbose)
+    metadata = params.getMcplMetadata()
+    if 'rear_detector_distance_m' in metadata and 'detector_carriage_mm' not in metadata and not args.detector_carriage_mm:
+      #a detection file from before the detector carriage input: its rear bank would silently be taken at carriage 0 (5 m)
+      parser.error(f"the detection file is from before the detector carriage input (rear_detector_distance_m="
+                   f"{metadata['rear_detector_distance_m']}, no detector_carriage_mm): give --detector_carriage_mm "
+                   "(the rear bank front face at 5 m + carriage)")
+      raise Exception #parser error doesn't stop Mantid algorithm execution
 
     if not args.mcstas_monitors:
     #Possile TODO maybe implement a set option, to indicate that parameters can change! (then it would make sense to prepend with '_')
-      params.params['mcstas_monitors'][3] = f"beamstopMonitor_{params.get('rear_detector_distance_m')}m_*.t"
+      from LokiMantid.workspaceCreator import nominalRearDetectorDistance
+      params.params['mcstas_monitors'][3] = f"beamstopMonitor_{nominalRearDetectorDistance(params.get('detector_carriage_mm')):g}m_*.t"
     params.params['aiming_bank_id'] = list(str(params.get('aiming_bank_id')))
     FilteredOutBankIds = list(set(str(lokiDefaultParams['aiming_bank_id']))-set(params.params['aiming_bank_id']))
 

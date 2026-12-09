@@ -4,7 +4,7 @@ import argparse
 
 parser = argparse.ArgumentParser(description = 'Exporting 3D pixel positions of the LOKI detector array based on the Geant4 geometry. The resulting file is a csv file with the following columns: detector number (the 0-based pixel id of the Geant4 geometry + 1, as in the ICD and the NeXus files), pixelCentreX [m], pixelCentreY [m], pixelCentreZ [m]. Axes represent the beam\'s point of view: X - horizontal (positive to the left), Y - vertical (positive up), Z - distance along the beam (by default distance from the sample position).')
 parser.add_argument('-f', '--fileName', default='LokiPixelFile', help = 'Output file name (.txt appended)')
-parser.add_argument('-rear', '--rearDetectorDistance', type=float, default=5.0, help = 'Rear detector distance [m] (defaults to 5 m)')
+parser.add_argument('-c', '--detectorCarriage', type=float, default=0.0, help = 'Detector carriage position of the rear bank [mm] (the geometry parameter detector_carriage_mm; default 0: the 5 m position)')
 parser.add_argument('-ssd', '--sourceSampleDistance', type=float, default=0.0, help = 'Source sample distance [m] (defaults to 0 m)')
 parser.add_argument('-n', '--strawPixelNumber', type=int, help = 'Rear detector pixel number (defaults to the value defined in the PixelatedBanks class)')
 parser.add_argument('--bankId', type=int, default=None, help = 'Provide bank id [0,8] to output pixels only for the selected bank. Default is to output info for all banks.')
@@ -17,11 +17,10 @@ if args.bankId is not None and not 0 <= args.bankId <= 8:
 if args.strawPixelNumber is not None and args.strawPixelNumber < 1:
   parser.error(f'--strawPixelNumber must be positive, not {args.strawPixelNumber}')
 
-rearBankDistance = args.rearDetectorDistance
 strawPixelNumber = args.strawPixelNumber if args.strawPixelNumber is not None else LokiAim.DEFAULT_NUMBER_OF_PIXELS_IN_STRAW
 bankCalibration = args.bankCalibration if args.bankCalibration is not None else LokiAim.DEFAULT_BANK_CALIBRATION
 try:
-  aimHelper = LokiAim.AimHelper(rearBankDistance * 1000, strawPixelNumber, 9, bankCalibration)
+  aimHelper = LokiAim.AimHelper(args.detectorCarriage, strawPixelNumber, 9, bankCalibration)
 except Exception as error:
   parser.error(str(error))
 

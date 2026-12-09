@@ -100,8 +100,8 @@ class CountingResult:
     expected: float                 # sum(w) * T
     drawn: int                      # sum(multiplicity)
     fraction_events_above_one: float    # share of detection events with w * T > 1
-    fraction_counts_above_one: float    # share of the expected counts from those events
-    notes: list
+    fraction_counts_above_one: float    # share of the expected counts from those events (sb_lokioutput_writenexus warns
+                                        # above DUPLICATE_WARNING_FRACTION)
 
 
 def poisson_counts(weights, measurement_time_s, rng):
@@ -113,15 +113,10 @@ def poisson_counts(weights, measurement_time_s, rng):
     k = rng.poisson(mean)
     expected = float(mean.sum())
     above = mean > 1.0
-    notes = []
     fraction_counts = float(mean[above].sum() / expected) if expected > 0 else 0.0
-    if fraction_counts > DUPLICATE_WARNING_FRACTION:
-        notes.append(f'WARNING: {100 * fraction_counts:.3g}% of the expected counts come from detection events with '
-                     f'w*T > 1 (up to {mean.max():.3g}): they give correlated duplicates (same pixel and time), so the '
-                     'statistical errors of the reduced data are underestimated; simulate more events or a shorter T')
     return CountingResult(multiplicity=k, expected=expected, drawn=int(k.sum()),
                           fraction_events_above_one=float(above.mean()) if weights.size else 0.0,
-                          fraction_counts_above_one=fraction_counts, notes=notes)
+                          fraction_counts_above_one=fraction_counts)
 
 
 def unit_time(weights):
@@ -146,7 +141,7 @@ def unit_counts(weights, measurement_time_s, tolerance=1e-6):
                              f'{weights.min():.6g}..{weights.max():.6g} n/s): use --counting poisson for weighted input, '
                              'or the measurement time of the deweighting')
     return CountingResult(multiplicity=np.ones(mean.size, dtype=np.int64), expected=float(mean.sum()),
-                          drawn=int(mean.size), fraction_events_above_one=0.0, fraction_counts_above_one=0.0, notes=[])
+                          drawn=int(mean.size), fraction_events_above_one=0.0, fraction_counts_above_one=0.0)
 
 
 def events_from_detections(pixel_id, time_ms, multiplicity, n_pulses, rng):

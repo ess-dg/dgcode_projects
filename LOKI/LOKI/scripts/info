@@ -5,7 +5,8 @@ import G4GeoLoki.LokiAimHelper as LokiAim
 
 parser = argparse.ArgumentParser(description = 'Geometry information tools (from the Geant4 geometry, G4GeoLoki).')
 parser.add_argument('-d', '--dump', action = 'store_true', help = 'Dump information about the geometry.')
-parser.add_argument('-r', '--rear_detector_distance_m', default=5.0, type=float, help = 'Sample to rear detector distance.')
+parser.add_argument('--detector_carriage_mm', default=0.0, type=float, help = 'Detector carriage position of the rear bank [mm] (default 0: the 5 m position).')
+parser.add_argument('--mcstas_rear', action = 'store_true', help = 'Print the rear bank and beamstop placement of the bank calibration for the McStas model (LOKI_main.instr): at the carriage zero position (whatever --detector_carriage_mm is), and the carriage direction.')
 parser.add_argument('-s', '--straw_pixel_number', default=256, type=int, help = 'Number of pixels per straw.')
 parser.add_argument('-p', '--pixel', type=int, help = 'Get information about a particular pixel.')
 # parser.add_argument('-s', '--straw', type=int, help = 'Get information about a particular straw.')
@@ -21,11 +22,22 @@ args = parser.parse_args()
 if args.precision < 0:
   parser.error('--precision must not be negative')
 
-print(f"Used parameters: straw_pixel_number={args.straw_pixel_number} rear_detector_distance_m={args.rear_detector_distance_m} nominal_source_sample_distance_meters={args.nominal_source_sample_distance_meters} bank_calibration={args.bank_calibration}\n")
+print(f"Used parameters: straw_pixel_number={args.straw_pixel_number} detector_carriage_mm={args.detector_carriage_mm:g} nominal_source_sample_distance_meters={args.nominal_source_sample_distance_meters} bank_calibration={args.bank_calibration}\n")
 try:
-  geoHelper = LokiAim.AimHelper(args.rear_detector_distance_m * 1000, args.straw_pixel_number, 9, args.bank_calibration)
+  geoHelper = LokiAim.AimHelper(args.detector_carriage_mm, args.straw_pixel_number, 9, args.bank_calibration)
 except Exception as error:
   parser.error(str(error))
+
+if args.mcstas_rear:
+  # the rear bank front face centre and the beamstop centre at the carriage zero position [m] and the carriage direction:
+  # McStas places them at these + detector_carriage_mm * direction (as Geant4)
+  zero = LokiAim.AimHelper(0.0, args.straw_pixel_number, 9, args.bank_calibration)
+  front, beamstop, direction = zero.getRearBankFrontFaceCentre(), zero.getBeamstopPosition(), zero.getCarriageDirection()
+  print(f'McStas rear bank of bank_calibration={args.bank_calibration} (carriage zero position, [m]):')
+  print('  rear front face centre  ' + ', '.join(f'{v / 1000.0:.9f}' for v in front))
+  print('  beamstop centre         ' + ', '.join(f'{v / 1000.0:.9f}' for v in beamstop))
+  print('  carriage direction      ' + ', '.join(f'{v:.15g}' for v in direction))
+  exit()
 
 if args.dump:
   geoHelper.dumpInfo()

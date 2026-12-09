@@ -1,5 +1,5 @@
 ==========================================================================================
-LOKI, rear 5 m
+LOKI, carriage 0 (rear 5 m)
   Converter exit points (used by the masking analysis): 318112, giving a pixel outside the straw: 0
   bank 0: 4704 targets, all crossed: yes, reached after an absorber: 3966, mean straws crossed per geantino: 11.81
       first absorber crossed: AlPanel-SI-7615-142.0 3, B4CPanel-SI-7615-143_01.0 2983, B4CPanel-SI-7615-143_01.1 270, B4CPanel-SI-7615-143_01.2 84, BoronMask-1-* 276, BoronMask-2-* 34, BoronMask-3-* 282, BoronMask-4-* 34
@@ -20,7 +20,7 @@ LOKI, rear 5 m
   bank 8: 2688 targets, all crossed: yes, reached after an absorber: 1712, mean straws crossed per geantino: 8.21
       first absorber crossed: AlPanel-SI-7615-142.0 2, B4CPanel-SI-7615-143_01.0 632, B4CPanel-SI-7615-143_01.1 136, B4CPanel-SI-7615-143_01.2 41, BoronMask-5-* 255, BoronMask-7-* 257, BoronMask-8-* 128, BoronMask-triangular-5-SI-7615-692 261
 ==========================================================================================
-LOKI, rear 10 m, beamstop (targets in straw 3 of every tube)
+LOKI, carriage 5000 mm (rear 10 m), beamstop (targets in straw 3 of every tube)
   Converter exit points (used by the masking analysis): 32841, giving a pixel outside the straw: 0
   bank 0: 672 targets, all crossed: yes, reached after an absorber: 471, mean straws crossed per geantino: 5.79
       first absorber crossed: BoronMask-1-* 24, BoronMask-2-* 210, BoronMask-3-* 18, BoronMask-4-* 210, BoronMask-Beamstop 9
@@ -41,7 +41,7 @@ LOKI, rear 10 m, beamstop (targets in straw 3 of every tube)
   bank 8: 384 targets, all crossed: yes, reached after an absorber: 246, mean straws crossed per geantino: 7.57
       first absorber crossed: B4CPanel-SI-7615-143_01.0 90, B4CPanel-SI-7615-143_01.1 21, B4CPanel-SI-7615-143_01.2 6, BoronMask-5-* 36, BoronMask-7-* 36, BoronMask-8-* 18, BoronMask-triangular-5-SI-7615-692 39
 ==========================================================================================
-LOKI, rear 7.3 m, rear calibration mask (targets in straw 3 of every tube)
+LOKI, carriage 2300 mm (rear 7.3 m), rear calibration mask (targets in straw 3 of every tube)
   Converter exit points (used by the masking analysis): 46048, giving a pixel outside the straw: 0
   bank 0: 672 targets, all crossed: yes, reached after an absorber: 672, mean straws crossed per geantino: 11.80
       first absorber crossed: B4CPanel-SI-7615-143_01.0 361, B4CPanel-SI-7615-143_01.1 12, B4CPanel-SI-7615-143_01.2 9, BoronMask-1-* 60, BoronMask-2-* 8, BoronMask-3-* 60, BoronMask-4-* 8, CalibPaint-0-* 154
@@ -62,17 +62,17 @@ LOKI, rear 7.3 m, rear calibration mask (targets in straw 3 of every tube)
   bank 8: 384 targets, all crossed: yes, reached after an absorber: 232, mean straws crossed per geantino: 8.47
       first absorber crossed: B4CPanel-SI-7615-143_01.0 101, B4CPanel-SI-7615-143_01.1 14, B4CPanel-SI-7615-143_01.2 2, BoronMask-5-* 37, BoronMask-7-* 36, BoronMask-8-* 14, BoronMask-triangular-5-SI-7615-692 28
 ==========================================================================================
-LOKI SAM-606 bank calibration, rear 5 m
-  Converter exit points (used by the masking analysis): 319067, giving a pixel outside the straw: 0
-  bank 0: 4704 targets, all crossed: yes, reached after an absorber: 3967, mean straws crossed per geantino: 11.78
-      first absorber crossed: AlPanel-SI-7615-142.0 5, B4CPanel-SI-7615-143_01.0 2963, B4CPanel-SI-7615-143_01.1 263, B4CPanel-SI-7615-143_01.2 103, BoronMask-1-* 274, BoronMask-2-* 36, BoronMask-3-* 285, BoronMask-4-* 38
-  bank 1: 1344 targets, all crossed: yes, reached after an absorber: 939, mean straws crossed per geantino: 6.64
+LOKI SAM-606 bank calibration, carriage 0 (the 5 m position)
+  Converter exit points (used by the masking analysis): 319143, giving a pixel outside the straw: 0
+  bank 0: 4704 targets, all crossed: yes, reached after an absorber: 3969, mean straws crossed per geantino: 11.74
+      first absorber crossed: B4CPanel-SI-7615-143_01.0 2951, B4CPanel-SI-7615-143_01.1 287, B4CPanel-SI-7615-143_01.2 93, BoronMask-1-* 279, BoronMask-2-* 38, BoronMask-3-* 282, BoronMask-4-* 39
+  bank 1: 1344 targets, all crossed: yes, reached after an absorber: 939, mean straws crossed per geantino: 6.63
       first absorber crossed: BoronMask-1-* 9, BoronMask-5-* 102, BoronMask-6-* 414, BoronMask-8-* 414
-  bank 2: 1008 targets, all crossed: yes, reached after an absorber: 707, mean straws crossed per geantino: 8.61
+  bank 2: 1008 targets, all crossed: yes, reached after an absorber: 707, mean straws crossed per geantino: 8.72
       first absorber crossed: BoronMask-1-* 12, BoronMask-2-* 574, BoronMask-3-* 79, BoronMask-6-* 42
-  bank 3: 1344 targets, all crossed: yes, reached after an absorber: 937, mean straws crossed per geantino: 6.57
+  bank 3: 1344 targets, all crossed: yes, reached after an absorber: 937, mean straws crossed per geantino: 6.58
       first absorber crossed: BoronMask-3-* 27, BoronMask-6-* 434, BoronMask-7-* 41, BoronMask-8-* 435
-  bank 4: 1008 targets, all crossed: yes, reached after an absorber: 706, mean straws crossed per geantino: 8.80
+  bank 4: 1008 targets, all crossed: yes, reached after an absorber: 706, mean straws crossed per geantino: 8.76
       first absorber crossed: BoronMask-1-* 41, BoronMask-3-* 60, BoronMask-4-* 559, BoronMask-8-* 46
   bank 5: 2352 targets, all crossed: yes, reached after an absorber: 1598, mean straws crossed per geantino: 6.59
       first absorber crossed: BoronMask-5-* 1598
@@ -83,7 +83,7 @@ LOKI SAM-606 bank calibration, rear 5 m
   bank 8: 2688 targets, all crossed: yes, reached after an absorber: 1707, mean straws crossed per geantino: 8.21
       first absorber crossed: AlPanel-SI-7615-142.0 1, B4CPanel-SI-7615-143_01.0 632, B4CPanel-SI-7615-143_01.1 131, B4CPanel-SI-7615-143_01.2 37, BoronMask-5-* 256, BoronMask-7-* 259, BoronMask-8-* 128, BoronMask-triangular-5-SI-7615-692 263
 ==========================================================================================
-LOKI SAM-606 bank calibration, rear 10 m, beamstop, rear calibration mask (targets in straw 3 of every tube)
+LOKI SAM-606 bank calibration, carriage 5000 mm (the 10 m position), beamstop, rear calibration mask (targets in straw 3 of every tube)
   Converter exit points (used by the masking analysis): 39206, giving a pixel outside the straw: 0
   bank 0: 672 targets, all crossed: yes, reached after an absorber: 672, mean straws crossed per geantino: 7.15
       first absorber crossed: BoronMask-1-* 27, BoronMask-2-* 209, BoronMask-3-* 18, BoronMask-4-* 209, BoronMask-Beamstop 9, CalibPaint-0-* 200

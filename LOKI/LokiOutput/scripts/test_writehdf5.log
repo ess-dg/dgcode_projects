@@ -1,8 +1,8 @@
-recorded geometry: bank_calibration 2026-September-SAM-606, rear detector distance 5 m, 256 pixels per straw
-Created out.h5: 2 analysis output(s), 20 source events, 8 counts (sum of weights), bank calibration 2026-September-SAM-606, rear detector distance 5 m, 256 pixels per straw
+recorded geometry: bank_calibration 2026-September-SAM-606, detector carriage 0 mm, 256 pixels per straw
+Created out.h5: 2 analysis output(s), 20 source events, 8 counts (sum of weights), bank calibration 2026-September-SAM-606, detector carriage 0 mm, 256 pixels per straw
   OK: sb_lokioutput_writehdf5 of two analysis outputs
   OK: entry attributes (20 source events: the two outputs added up; weighted; no AmBe normalisation)
-  bank 0: detector numbers 1-401408, layer/tube/straw/pixel [4, 56, 7, 256], first pixel at 0.4948, 0.7831, 5.0187 m
+  bank 0: detector numbers 1-401408, layer/tube/straw/pixel [4, 56, 7, 256], first pixel at 0.5011, 0.7831, 5.0044 m
   OK: bank 0: detector numbers, folding and indices
   bank 1: detector numbers 401409-516096, layer/tube/straw/pixel [4, 16, 7, 256], first pixel at 0.4963, 0.7097, 2.9096 m
   OK: bank 1: detector numbers, folding and indices

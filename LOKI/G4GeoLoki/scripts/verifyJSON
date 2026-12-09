@@ -4,7 +4,8 @@
 #
 # The file is read like the instrument file (the file-writer JSON template, e.g. loki.json): the loki_detector_<id>
 # groups of /entry/instrument, found by name, with their detector_number, x/y/z_pixel_offset and the chain of
-# translations of their depends_on (for the rear bank: the detector carriage, at its zero position). This is also the
+# translations of their depends_on (for the rear bank: the detector carriage at the position of its value in the file,
+# 0 if it has none, e.g. a motor stream; the Geant4 geometry is built with the same detector carriage). This is also the
 # layout of the files written by loki-pixel-json (https://github.com/MilanKlausz/loki-geometry), whose "info" records
 # the bank calibration they were made with: the Geant4 geometry with the same bank_calibration is used for them,
 # otherwise (e.g. loki.json) the nominal Geant4 geometry. Only the banks in the file are compared.
@@ -21,7 +22,7 @@ import G4GeoLoki.LokiAimHelper as LokiAim
 parser = argparse.ArgumentParser(description = 'Comparing the pixel positions of a NeXus-JSON geometry file (the instrument file, e.g. loki.json, or a loki-pixel-json output) with the pixel centres of the Geant4 geometry.')
 parser.add_argument('--json', required=True, help = 'Input JSON file')
 parser.add_argument('--geant4', help = 'Geant4 pixel position file to use (created with writePixelFile, all banks) instead of computing the positions.')
-parser.add_argument('-rear', '--rearDetectorDistance', type=float, default=5.0, help = 'Rear detector distance [m] (the distance of the front face of the rear bank from the sample, defaults to 5 m). The CAD geometry (loki.json, REFERENCE_BANKS_DATA of loki-geometry) has the front face of the rear bank at 4.9998 m.')
+parser.add_argument('-c', '--detectorCarriage', type=float, default=None, help = 'Detector carriage position of the rear bank [mm] for both the file and the Geant4 geometry (default: the carriage value of the file, 0 if it has none, e.g. a motor stream in the instrument file)')
 parser.add_argument('-s', '--strawPixelNumber', type=int, help = 'Pixel number per straw (defaults to the number in the JSON file)')
 parser.add_argument('-t', '--tolerance', default=0.0001, type=float, help = 'Absolute difference in pixel position to tolerate [m] (default: 0.0001).')
 parser.add_argument('--printPixelNumber', default=8, type=int, help = 'Number of first N pixels to print the positions of in each bank.')
@@ -55,6 +56,22 @@ def lengthInMetre(value, units):
     raise ValueError(f'unknown length unit {units!r}')
   return value * factors[units]
 
+CARRIAGE_VALUE_PATH = '/entry/instrument/detector_carriage/value'
+
+def fileCarriage(index):
+  """The detector carriage position of the file [mm]: the value of its NXlog, None if it has none (e.g. a stream)."""
+  valueNode = index.get(f'{CARRIAGE_VALUE_PATH}/value')
+  if valueNode is None:
+    return None
+  value = valueNode['config']['values']
+  value = value[0] if isinstance(value, list) else value
+  return lengthInMetre(float(value), attributeValue(valueNode, 'units', 'm')) * 1000.0
+
+def fileCarriageVector(index):
+  """The vector of the detector carriage translation of the file (None if it has no detector carriage)."""
+  node = index.get(CARRIAGE_VALUE_PATH)
+  return None if node is None else attributeValue(node, 'vector')
+
 def translationChain(path, index):
   """The sum of the translations of a depends_on chain [m] (a dataset, or a group like the NXlog of the carriage
   position: its 'value' dataset, 0 if it has none, e.g. a stream in the instrument file)."""
@@ -69,8 +86,11 @@ def translationChain(path, index):
       value, units = node['config']['values'], attributeValue(node, 'units', 'm')
     else:
       valueNode = index.get(f'{path}/value')
-      value = valueNode['config']['values'] if valueNode is not None else 0.0
-      units = attributeValue(valueNode, 'units', 'm') if valueNode is not None else 'm'
+      if path == CARRIAGE_VALUE_PATH and args.detectorCarriage is not None:
+        value, units = args.detectorCarriage, 'mm'
+      else:
+        value = valueNode['config']['values'] if valueNode is not None else 0.0
+        units = attributeValue(valueNode, 'units', 'm') if valueNode is not None else 'm'
     if isinstance(value, list):
       value = value[0]
     total += lengthInMetre(float(value), units) * np.array(attributeValue(node, 'vector'), dtype=float)
@@ -100,30 +120,37 @@ def readBanks(filename):
       vertices = values('pixel_shape/vertices')
       shapeCentre = 0.5 * (vertices[0] + vertices[2])
     banks[bankId] = (ids, offsets + position, shapeCentre)
-  return data.get('info', {}), banks
+  return data.get('info', {}), banks, fileCarriage(index), fileCarriageVector(index)
 
 ######## the Geant4 pixel centres ########
 
 try:
-  info, banks = readBanks(args.json)
+  info, banks, carriageInFile, carriageVector = readBanks(args.json)
 except (OSError, ValueError, KeyError) as error:
   sys.exit(f'{args.json}: {error}')
+if args.detectorCarriage is not None:
+  carriage, carriageSource = args.detectorCarriage, '--detectorCarriage, also for the file'
+elif carriageInFile is not None:
+  carriage, carriageSource = carriageInFile, 'the carriage value of the file'
+else:
+  carriage, carriageSource = 0.0, 'the file has no carriage value: 0'
 if not banks:
   sys.exit(f'{args.json}: no loki_detector_<id> group in /entry/instrument')
 
 strawPixelNumber = args.strawPixelNumber or info.get('pixels_per_straw')
 if strawPixelNumber is None:  # the number of pixels of one bank in the file
   bankId, (ids, _, _) = next(iter(banks.items()))
-  strawPixelNumber = len(ids) // (LokiAim.AimHelper(5000.0, 1).getNumberOfPixels(bankId))
+  strawPixelNumber = len(ids) // (LokiAim.AimHelper(0.0, 1).getNumberOfPixels(bankId))
 bankCalibration = args.bankCalibration or info.get('calibration') or LokiAim.NOMINAL_BANK_CALIBRATION
 print(f'{args.json}: banks {sorted(banks)}, {strawPixelNumber} pixels per straw'
       + (f', written by {info["written_by"]} with the bank calibration {info.get("calibration")}' if 'written_by' in info else ''))
 if args.geant4:
-  print(f'Geant4 pixel positions: from the file {args.geant4} (the bank calibration and rear detector distance it was made with)')
+  print(f'Geant4 pixel positions: from the file {args.geant4} (the bank calibration and detector carriage it was made with)')
 else:
-  print(f'Geant4 geometry: bank_calibration={bankCalibration}, rear detector distance {args.rearDetectorDistance} m, {strawPixelNumber} pixels per straw')
+  print(f'Geant4 geometry: bank_calibration={bankCalibration}, detector carriage {carriage:g} mm ({carriageSource}), '
+        f'{strawPixelNumber} pixels per straw')
 try:
-  aimHelper = LokiAim.AimHelper(args.rearDetectorDistance * 1000, strawPixelNumber, 9, bankCalibration)
+  aimHelper = LokiAim.AimHelper(carriage, strawPixelNumber, 9, bankCalibration)
 except Exception as error:
   sys.exit(f'Wrong bank calibration for the Geant4 geometry: {error}')
 
@@ -168,6 +195,17 @@ for bankId, (jsonIds, jsonPixels, shapeCentre) in banks.items():
   for i in range(min(args.printPixelNumber, len(jsonIds))):
     print(f'    {jsonIds[i]}: ({", ".join(f"{v + 0.0:.6f}" for v in np.round(jsonPixels[i], 6))}) '
           f'({", ".join(f"{v + 0.0:.6f}" for v in np.round(geant4Pixels[i], 6))})')
+
+# the carriage of the file must move along the carriage direction of the bank calibration (the surveyed rail for a
+# survey calibration, along the beam for the nominal geometry): checked here, as at carriage 0 the positions agree anyway
+if 0 in banks and carriageVector is not None and not args.geant4:
+  expectedVector = np.array(aimHelper.getCarriageDirection())
+  if np.abs(np.array(carriageVector, dtype=float) - expectedVector).max() > 1e-6:
+    failed = True
+    print(f'\nThe detector carriage vector of the file {list(carriageVector)} is NOT the carriage direction of '
+          f'bank_calibration={bankCalibration} {list(expectedVector)}.')
+  else:
+    print(f'\nThe detector carriage vector of the file is the carriage direction of bank_calibration={bankCalibration}.')
 
 print('\nAll compared banks agree.' if not failed else '\nNOT all compared banks agree (see above).')
 sys.exit(1 if failed else 0)

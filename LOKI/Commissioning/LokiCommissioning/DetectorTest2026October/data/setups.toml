@@ -13,7 +13,7 @@
 event_gen = "ambe"
 spectrum_file = "ambe_hdpe_d26cm_h26cm_spectrum.txt"
 max_energy_eV = "1e9"
-rear_detector_distance_m = "9.985615"
+detector_carriage_mm = "4999.96"  # the motor readback during the test
 bank_calibration = "2026-September-SAM-606"
 bank_shifts_mm = "2:0,0,570;4:0,0,570"
 boron_mask_banks = "all"

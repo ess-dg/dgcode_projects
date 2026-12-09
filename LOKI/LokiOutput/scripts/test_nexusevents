@@ -99,9 +99,9 @@ above = w * T > 1
 check(abs(res.fraction_events_above_one - above.mean()) < 1e-12
       and abs(res.fraction_counts_above_one - (w * T)[above].sum() / expected) < 1e-12,
       'fractions of events and expected counts with w*T > 1')
-check(res.notes and 'WARNING' in res.notes[0], 'warning for many counts from w*T > 1')
+check(res.fraction_counts_above_one > NE.DUPLICATE_WARNING_FRACTION, 'many counts from w*T > 1: above the warning fraction')
 small = NE.poisson_counts(np.full(1000, 1e-3), 10.0, np.random.default_rng(3))
-check(not small.notes and small.fraction_events_above_one == 0.0, 'no warning for w*T << 1')
+check(small.fraction_counts_above_one == 0.0 and small.fraction_events_above_one == 0.0, 'no counts from w*T > 1 for w*T << 1')
 means = []
 for seed in range(200):  # the mean of the drawn totals over many seeds
     means.append(NE.poisson_counts(w[:2000], T, np.random.default_rng(seed)).drawn)

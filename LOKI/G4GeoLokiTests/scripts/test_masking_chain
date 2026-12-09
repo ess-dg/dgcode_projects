@@ -30,7 +30,7 @@ chk = Checker()
 N = 4
 
 def run_case(title, bank, layer, row, nevts, extra_args):
-    aim = LokiAim.AimHelper(5000.0, N)
+    aim = LokiAim.AimHelper(0.0, N)
     nPacks = TU.getNumberOfPacksByBankId(bank)
     tube = layer * 2 * nPacks + row
     first = aim.getBankPixelOffset(bank) + tube * 7 * N
@@ -41,7 +41,7 @@ def run_case(title, bank, layer, row, nevts, extra_args):
     d = f'run_bank{bank}'
     os.makedirs(d, exist_ok=True)
     args = ['-lPL_Empty', 'particle_type=geantino', 'gravity=no', f'-n{nevts}', f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
-            f'aiming_bank_id={bank}', f'aiming_pixel_id_min={first}', 'rear_detector_distance_m=5'] + extra_args
+            f'aiming_bank_id={bank}', f'aiming_pixel_id_min={first}', 'detector_carriage_mm=0'] + extra_args
     sim = subprocess.run(['sb_lokimasking_sim'] + args, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if not chk.check(sim.returncode == 0, f'simulation failed:\n{sim.stdout[-3000:]}'):
         return
@@ -107,7 +107,7 @@ def calibration_case():
     nevts = 14 * 7 * n
     sim = subprocess.run(['sb_lokimasking_sim', '-lPL_Empty', 'particle_type=geantino', 'gravity=no', f'-n{nevts}', f'aiming_straw_pixel_number={n}',
                           f'analysis_straw_pixel_number={n}', 'aiming_bank_id=0', f'aiming_pixel_id_min={first}',
-                          'rear_detector_distance_m=5', f'bank_calibration={path}'],
+                          'detector_carriage_mm=0', f'bank_calibration={path}'],
                          cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if not chk.check(sim.returncode == 0, f'simulation failed:\n{sim.stdout[-3000:]}'):
         return
@@ -125,7 +125,7 @@ def calibration_case():
         """The visible pixels of the analysis (masking_rule=aimed: the aimed pixel, from the start time in ns, if its
         particle enters the aimed straw before any absorber) and the entered pixels (pixel of every Converter entry
         point: the aiming check of the analysis; these depend on the bank placement along the tubes)."""
-        pc = TU.PixelCalc(5000.0, n, 9, calibration)
+        pc = TU.PixelCalc(0.0, n, 9, calibration)
         with captured_fd_output():
             dr = GriffDataRead.GriffDataReader(os.path.join(d, 'loki_masking.griff'))
         result, entries = set(), set()

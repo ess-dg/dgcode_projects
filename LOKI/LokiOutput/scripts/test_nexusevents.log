@@ -16,8 +16,8 @@ rate conservation and counting
   OK: drawn total = expected within 5 sigma
   OK: multiplicities
   OK: fractions of events and expected counts with w*T > 1
-  OK: warning for many counts from w*T > 1
-  OK: no warning for w*T << 1
+  OK: many counts from w*T > 1: above the warning fraction
+  OK: no counts from w*T > 1 for w*T << 1
   OK: mean drawn total over 200 seeds = sum(w) * T (5 sigma)
   OK: unit counting: one per event
   OK: unit counting: T = 1 / w by default

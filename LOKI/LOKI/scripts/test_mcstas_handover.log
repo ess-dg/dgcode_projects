@@ -1,0 +1,19 @@
+rear, beamstop, all the same: no warning
+rear, beamstop, other carriage: the McStas simulation of the MCPL file removed the neutrons hitting its beamstop (beamstop_id=1), placed for another rear bank than this geometry: detector_carriage_mm=0.0 (McStas: 5000)
+rear, beamstop, Geant4 without beamstop: the McStas simulation of the MCPL file removed the neutrons hitting its beamstop (beamstop_id=1), placed for another rear bank than this geometry: beamstop_id=0 (McStas: 1)
+rear, beamstop, another bank calibration: the McStas simulation of the MCPL file removed the neutrons hitting its beamstop (beamstop_id=1), placed for another rear bank than this geometry: bank_calibration (McStas: the beamstop of the default bank calibration)
+rear, beamstop, bank 0 shifted: the McStas simulation of the MCPL file removed the neutrons hitting its beamstop (beamstop_id=1), placed for another rear bank than this geometry: bank_shifts_mm of bank 0 (the rear bank and its beamstop are moved; McStas: not moved)
+rear, beamstop, carriage and beamstop differ: the McStas simulation of the MCPL file removed the neutrons hitting its beamstop (beamstop_id=1), placed for another rear bank than this geometry: detector_carriage_mm=2200.0 (McStas: 5000), beamstop_id=3 (McStas: 1)
+rear, no beamstop, any carriage: no warning
+rear, beamstop, no carriage recorded: the McStas simulation of the MCPL file removed the neutrons hitting its beamstop (beamstop_id=2), placed for another rear bank than this geometry: detector_carriage_mm=5000.0 (McStas: None)
+frontmid, beamstop, other carriage: no warning
+rear, earlier McStas model: the MCPL file comes from an earlier McStas model (reardet=10.0, beamstop=0): its beamstop removed the neutrons hitting it on the beam axis, which is not where this geometry has its rear bank and beamstop
+frontmid, earlier McStas model: no warning
+coil, no aiming, rear, same carriage: no warning
+coil, no aiming, rear, other carriage: the polymer coil sample (sampletype=20, no aiming) of the MCPL file scattered towards the rear bank at detector_carriage_mm=5000, this geometry has detector_carriage_mm=0.0: the scattering in the file is not the one of this carriage position
+coil, no aiming, frontmid, other carriage: the polymer coil sample (sampletype=20, no aiming) of the MCPL file scattered towards the rear bank at detector_carriage_mm=5000, this geometry has detector_carriage_mm=2200.0: the scattering in the file is not the one of this carriage position
+coil, aimed, frontmid, other carriage: no warning
+coil, only sample_aim_aw set (not aimed), frontmid, other carriage: the polymer coil sample (sampletype=20, no aiming) of the MCPL file scattered towards the rear bank at detector_carriage_mm=5000, this geometry has detector_carriage_mm=2200.0: the scattering in the file is not the one of this carriage position
+water, frontmid, other carriage: no warning
+unknown output, beamstop, other carriage: no warning
+18 cases, failures: 0

@@ -4,24 +4,33 @@
 # BankCalibration + BcsBanks::getBankTransform):
 #
 #  1. Names and files: nominal-geant4-geometry (no calibrated bank, the default of the C++ classes), the
-#     default calibration of the geometry and the scripts, unknown names and invalid files are
-#     rejected with an error (C++ reader).
+#     default calibration of the geometry and the scripts, unknown names and invalid files (also format 1 and a
+#     missing carriage_direction line) are rejected with an error (C++ reader).
 #  2. The calibrated code path reproduces the nominal geometry: a calibration file made here
 #     from the NOMINAL AimHelper pixel centres (F, u, w, n computed the loki-geometry way:
 #     centre straw midpoints of the front layer tubes 0 and N-1) gives the nominal bank
-#     transforms, pixel centres and pixel ids, also at other rear detector distances, and the
+#     transforms, pixel centres and pixel ids, also at other detector carriage positions, and the
 #     same built Geant4 geometry (every volume, including the triangular masks placed via the
 #     bank transform, the beamstop and the notches) within 1e-9 mm.
-#  3. A calibrated rear bank (0), shifted in x / y and rotated: the z of its front face centre is
-#     the rear detector distance (not the z of the file), and the beamstop stays on the beam axis,
-#     5 cm in front of the detector front.
-#  4. The 2026-September-SAM-606 calibration (by name, all 9 banks surveyed; bank 0 at the rear detector
-#     distance): the bank rotation is R = [n | s*w | -s*u] of the file's vectors (s = -1
+#  3. A calibrated rear bank (0), shifted and rotated: its front face centre is F of the file (the carriage zero
+#     position) + detector_carriage_mm * the carriage direction of the file (0 0 1: along the beam), and the beamstop
+#     moves with the bank (it is on the detector carriage): it keeps its nominal place in the bank frame (on the beam
+#     axis of the nominal placement, 5 cm in front of the detector front). Another carriage direction (a rail): F +
+#     carriage * that direction; banks 1-8 do not move; invalid directions are rejected. The nominal geometries move the rear bank
+#     along z only (front face at 5000 mm, CAD 4999.8 mm, + the carriage).
+#  4. The 2026-September-SAM-606 calibration (by name, all 9 banks surveyed; bank 0 at the carriage zero
+#     position): the bank rotation is R = [n | s*w | -s*u] of the file's vectors (s = -1
 #     for the upside-down banks) and the front face centre is at F; the pixel centres equal the
 #     pixel positions of loki-geometry (hard-coded, computed with loki-geometry from the same
 #     survey) within 1e-6 mm; every pixel centre gives back its pixel id (3D getPixelId); the
 #     triangular masks keep their nominal placement relative to banks 5 and 7; the notches stay
-#     nominal and contain the bank overlap regions.
+#     nominal and contain the bank overlap regions. The rear bank on the surveyed rail: compared with
+#     the same file with the carriage direction 0 0 1 (moving along z), banks 1-8 and bank 0 at the
+#     carriage zero position are identical, and bank 0 at carriage c is moved by c * (direction - (0, 0, 1)); at the
+#     surveyed 10 m position (carriage 5000 mm) it is where the 10 m survey put it, 5000 * |dx| = 6.3 mm aside of
+#     where a carriage along the beam (from the same carriage zero position) would put it.
+#  5. The beamstop on the carriage: moved by carriage * the carriage direction, 50 mm in front of the rear bank along its
+#     normal; the pixel tools (AimHelper, PixelatedBanks) accept the carriage positions 0-5000.1 mm only.
 
 
 import os
@@ -36,7 +45,7 @@ from G4GeoLokiTests.testhelpers import Checker, captured_fd_output, fmtvec, NBAN
 chk = Checker()
 SAM606 = '2026-September-SAM-606'
 NOMINAL = 'nominal-geant4-geometry'
-REAR = 5000.0
+CARRIAGE = 0.0  # [mm] the detector carriage: the rear bank at its zero position (nominal: 5 m)
 UPSIDE_DOWN = (1, 2, 5, 6)
 
 def raises(function, *args):
@@ -66,58 +75,63 @@ def construct(**pars):
 
 print('=' * 90)
 print('1. Names and files')
-nominal = LokiAim.AimHelper(REAR, 256)
+nominal = LokiAim.AimHelper(CARRIAGE, 256)
 chk.check(nominal.getBankCalibrationName() == NOMINAL and not any(nominal.isBankCalibrated(b) for b in range(NBANKS)),
           'the default is not the nominal geometry')
-explicit = LokiAim.AimHelper(REAR, 256, 9, NOMINAL)
+explicit = LokiAim.AimHelper(CARRIAGE, 256, 9, NOMINAL)
 print(f'default bank calibration (geometry parameter and scripts): {LokiAim.DEFAULT_BANK_CALIBRATION}')
 chk.check(LokiAim.DEFAULT_BANK_CALIBRATION == '2026-September-SAM-606', 'the default calibration changed')
 chk.check(GEO.create().bank_calibration == '2026-September-SAM-606', 'the geometry default is not 2026-September-SAM-606')
 
 
 for name in ['unknown-calibration', '', 'nominal']:
-    error = raises(LokiAim.AimHelper, REAR, 256, 9, name)
+    error = raises(LokiAim.AimHelper, CARRIAGE, 256, 9, name)
     print(f'  bank_calibration={name!r}: {error}')
     chk.check(error is not None and 'BankCalibration' in error, f'{name!r} accepted')
 
 GOOD = 'bank 3 0 -500 2900 1 0 0 0 1 0 0 0 1'
+HEAD = ['loki_bank_calibration 2', 'name x', 'carriage_direction 0 0 1']
 bad_files = {
-    'no format line': ['name x', GOOD],
-    'unsupported version': ['loki_bank_calibration 2', 'name x'],
-    'bank before name': ['loki_bank_calibration 1', GOOD],
-    'bank -1': ['loki_bank_calibration 1', 'name x', 'bank -1 0 0 5000 1 0 0 0 1 0 0 0 1'],
-    'bank 9': ['loki_bank_calibration 1', 'name x', 'bank 9 0 0 5000 1 0 0 0 1 0 0 0 1'],
-    'repeated bank': ['loki_bank_calibration 1', 'name x', GOOD, GOOD],
-    '11 numbers': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 2900 1 0 0 0 1 0 0 0'],
-    '13 numbers': ['loki_bank_calibration 1', 'name x', GOOD + ' 5'],
-    'not a number': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 2900 1 0 0 0 1 0 0 x 1'],
-    'nan': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 nan 1 0 0 0 1 0 0 0 1'],
-    'not unit': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 2900 1.001 0 0 0 1 0 0 0 1'],
-    'not perpendicular': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 2900 1 0 0 0 1 0 0.6 0 0.8'],
-    'left-handed': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 2900 1 0 0 0 1 0 0 0 -1'],
-    'normal towards the sample': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 -2900 1 0 0 0 1 0 0 0 1'],
-    'unknown line': ['loki_bank_calibration 1', 'name x', 'banks 3'],
-    'no name': ['loki_bank_calibration 1'],
-    'no bank line': ['loki_bank_calibration 1', 'name x'],
-    'values in m': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -0.5 2.9 1 0 0 0 1 0 0 0 1'],
-    'too far': ['loki_bank_calibration 1', 'name x', 'bank 3 0 -500 29000 1 0 0 0 1 0 0 0 1'],
-    'extra word, format line': ['loki_bank_calibration 1 x', 'name x', GOOD],
-    'extra word, name line': ['loki_bank_calibration 1', 'name x y', GOOD],
-    'invalid name': ['loki_bank_calibration 1', 'name x/y', GOOD],
-    'reserved name': ['loki_bank_calibration 1', f'name {NOMINAL}', GOOD],
+    'no format line': ['name x', 'carriage_direction 0 0 1', GOOD],
+    'format 1': ['loki_bank_calibration 1', 'name x', GOOD],
+    'unsupported version': ['loki_bank_calibration 3', 'name x', 'carriage_direction 0 0 1', GOOD],
+    'no carriage_direction': ['loki_bank_calibration 2', 'name x', GOOD],
+    'no carriage_direction, no bank': ['loki_bank_calibration 2', 'name x'],
+    'carriage_direction late': ['loki_bank_calibration 2', 'name x', GOOD, 'carriage_direction 0 0 1'],
+    'bank before name': ['loki_bank_calibration 2', GOOD],
+    'bank -1': HEAD + ['bank -1 0 0 5000 1 0 0 0 1 0 0 0 1'],
+    'bank 9': HEAD + ['bank 9 0 0 5000 1 0 0 0 1 0 0 0 1'],
+    'repeated bank': HEAD + [GOOD, GOOD],
+    '11 numbers': HEAD + ['bank 3 0 -500 2900 1 0 0 0 1 0 0 0'],
+    '13 numbers': HEAD + [GOOD + ' 5'],
+    'not a number': HEAD + ['bank 3 0 -500 2900 1 0 0 0 1 0 0 x 1'],
+    'nan': HEAD + ['bank 3 0 -500 nan 1 0 0 0 1 0 0 0 1'],
+    'not unit': HEAD + ['bank 3 0 -500 2900 1.001 0 0 0 1 0 0 0 1'],
+    'not perpendicular': HEAD + ['bank 3 0 -500 2900 1 0 0 0 1 0 0.6 0 0.8'],
+    'left-handed': HEAD + ['bank 3 0 -500 2900 1 0 0 0 1 0 0 0 -1'],
+    'normal towards the sample': HEAD + ['bank 3 0 -500 -2900 1 0 0 0 1 0 0 0 1'],
+    'unknown line': HEAD + ['banks 3'],
+    'no name': ['loki_bank_calibration 2'],
+    'no bank line': HEAD,
+    'values in m': HEAD + ['bank 3 0 -0.5 2.9 1 0 0 0 1 0 0 0 1'],
+    'too far': HEAD + ['bank 3 0 -500 29000 1 0 0 0 1 0 0 0 1'],
+    'extra word, format line': ['loki_bank_calibration 2 x', 'name x', 'carriage_direction 0 0 1', GOOD],
+    'extra word, name line': ['loki_bank_calibration 2', 'name x y', 'carriage_direction 0 0 1', GOOD],
+    'invalid name': ['loki_bank_calibration 2', 'name x/y', 'carriage_direction 0 0 1', GOOD],
+    'reserved name': ['loki_bank_calibration 2', f'name {NOMINAL}', 'carriage_direction 0 0 1', GOOD],
 }
 for what, lines in bad_files.items():
     path = os.path.abspath(f'bad_{what.replace(" ", "_")}.txt')
     with open(path, 'w') as f:
         f.write('# comment\n\n' + '\n'.join(lines) + '\n')
-    error = raises(LokiAim.AimHelper, REAR, 256, 9, path)
+    error = raises(LokiAim.AimHelper, CARRIAGE, 256, 9, path)
     chk.check(error is not None, f'invalid file accepted: {what}')
-    print(f'  {what:26}: {error.split(".txt:")[-1].strip() if error else "ACCEPTED"}')
+    print(f'  {what:31}: {error.split(".txt:")[-1].strip() if error else "ACCEPTED"}')
 ok_path = os.path.abspath('good.txt')
 with open(ok_path, 'w') as f:
-    f.write('loki_bank_calibration 1\nname x\n' + GOOD + '\n')
-chk.check(raises(LokiAim.AimHelper, REAR, 256, 9, ok_path) is None, 'a valid file given by its path was rejected')
-error = raises(LokiAim.AimHelper, REAR, 256, 9, '2026-January-XYZ-1')
+    f.write('\n'.join(HEAD + [GOOD]) + '\n')
+chk.check(raises(LokiAim.AimHelper, CARRIAGE, 256, 9, ok_path) is None, 'a valid file given by its path was rejected')
+error = raises(LokiAim.AimHelper, CARRIAGE, 256, 9, '2026-January-XYZ-1')
 chk.check(error is not None, 'unknown name accepted')
 
 # the geometry module validates the parameter (a failed validation ends the process: run it in a subprocess)
@@ -134,9 +148,9 @@ for pars, expected_error in [(dict(bank_calibration='unknown-calibration'), 'Wro
 print('=' * 90)
 print('2. A calibration file made from the nominal geometry reproduces it')
 N2 = 2  # 2 pixels per straw: the mean of the two pixel centres is the straw midpoint
-aim2 = LokiAim.AimHelper(REAR, N2)
+aim2 = LokiAim.AimHelper(CARRIAGE, N2)
 def nominal_bank(b):
-    """F, u, w, n of the nominal bank b (rear bank at REAR)"""
+    """F, u, w, n of the nominal bank b (detector carriage at CARRIAGE)"""
     T = 2 * TU.getNumberOfPacksByBankId(b)  # tubes per layer
     def centre(tube, j):
         return np.array(aim2.getPixelCentreCoordinates(aim2.getBankPixelOffset(b) + (tube * NSTRAWS + 3) * N2 + j))
@@ -150,9 +164,10 @@ def nominal_bank(b):
     F = (first + last) / 2 - n * TU.getTubeOuterRadius()
     return F, u, w, n
 
-def write_calibration(name, banks):
+def write_calibration(name, banks, direction=(0.0, 0.0, 1.0)):
     path = os.path.abspath(f'bank_calibration_{name}.txt')
-    lines = ['# made by test_bank_calibration', 'loki_bank_calibration 1', f'name {name}']
+    lines = ['# made by test_bank_calibration', 'loki_bank_calibration 2', f'name {name}',
+             'carriage_direction ' + ' '.join(f'{v:.17g}' for v in direction)]
     lines += [f'bank {b} ' + ' '.join(f'{v:.17g}' for v in np.concatenate(vectors)) for b, vectors in sorted(banks.items())]
     with open(path, 'w') as f:
         f.write('\n'.join(lines) + '\n')
@@ -161,8 +176,8 @@ def write_calibration(name, banks):
 NOMINAL_BANKS = {b: nominal_bank(b) for b in range(NBANKS)}
 from_nominal = write_calibration('from-nominal', NOMINAL_BANKS)
 for N in (1, 7, 256, 512):
-    a_nom = LokiAim.AimHelper(REAR, N)
-    a_cal = LokiAim.AimHelper(REAR, N, 9, from_nominal)
+    a_nom = LokiAim.AimHelper(CARRIAGE, N)
+    a_cal = LokiAim.AimHelper(CARRIAGE, N, 9, from_nominal)
     chk.check(all(a_cal.isBankCalibrated(b) for b in range(NBANKS)), 'from-nominal: banks not calibrated')
     worst_R = max(np.abs(transform(a_nom, b)[0] - transform(a_cal, b)[0]).max() for b in range(NBANKS))
     worst_t = max(np.abs(transform(a_nom, b)[1] - transform(a_cal, b)[1]).max() for b in range(NBANKS))
@@ -172,7 +187,7 @@ for N in (1, 7, 256, 512):
     print(f'  {N:3} pixels/straw: largest difference from nominal: rotation < 1e-12: {worst_R < 1e-12}, '
           f'translation < 1e-9 mm: {worst_t < 1e-9}, pixel centres < 1e-9 mm: {worst_p < 1e-9}')
     # pixel ids of the pixel centres with the calibrated code path
-    pc = TU.PixelCalc(REAR, N, 9, from_nominal)
+    pc = TU.PixelCalc(CARRIAGE, N, 9, from_nominal)
     nbad = 0
     for p in range(0, a_cal.getTotalNumberOfPixels(), 1 if N <= 7 else 41):
         b = a_cal.getBankId(p)
@@ -182,21 +197,22 @@ for N in (1, 7, 256, 512):
             nbad += 1
     chk.check(nbad == 0, f'{N} pixels/straw: {nbad} pixel centres give another pixel id')
 
-# the file was made with the rear bank at 5 m: at other rear distances the z of its F is replaced
-for rear in (4000.0, 10000.0):
-    a_nom = LokiAim.AimHelper(rear, 64)
-    a_cal = LokiAim.AimHelper(rear, 64, 9, from_nominal)
+# the file has the rear bank at the carriage zero position (F of the nominal rear bank at carriage 0): at other carriage
+# positions both move by the same carriage along the beam
+for carriage in (2000.0, 5000.0):
+    a_nom = LokiAim.AimHelper(carriage, 64)
+    a_cal = LokiAim.AimHelper(carriage, 64, 9, from_nominal)
     worst = max(np.abs(transform(a_nom, b)[1] - transform(a_cal, b)[1]).max() for b in range(NBANKS))
     worst_p = max_pixel_difference(a_nom, a_cal, 3)
-    chk.check(worst < 1e-9 and worst_p < 1e-9, f'rear {rear} mm: {worst:.1e} mm, pixels {worst_p:.1e} mm')
-    print(f'  rear bank at {rear / 1000:g} m (file made at {REAR / 1000:g} m): bank placements and pixel centres '
+    chk.check(worst < 1e-9 and worst_p < 1e-9, f'carriage {carriage} mm: {worst:.1e} mm, pixels {worst_p:.1e} mm')
+    print(f'  carriage {carriage:g} mm (file made at carriage {CARRIAGE:g}): bank placements and pixel centres '
           f'as nominal (< 1e-9 mm): {worst < 1e-9 and worst_p < 1e-9}')
 
 def world(**pars):
     construct(**pars)
     return TU.world_tree()
 
-for pars in (dict(), dict(rear_detector_distance_m=10.0, beamstop_id=3, with_rear_calibration_mask=True)):
+for pars in (dict(), dict(detector_carriage_mm=5000.0, beamstop_id=3, with_rear_calibration_mask=True)):
     tree_nominal = world(**pars)
     tree_calibrated = world(bank_calibration=from_nominal, **pars)
     same_structure = [v[:4] for v in tree_nominal] == [v[:4] for v in tree_calibrated]
@@ -206,7 +222,7 @@ for pars in (dict(), dict(rear_detector_distance_m=10.0, beamstop_id=3, with_rea
               f'{pars}: built geometry differs (structure {same_structure}, {worst_t:.1e} mm, {worst_R:.1e})')
     print(f'  built geometry {pars or "defaults"}: {len(tree_nominal)} volumes, same volumes: {same_structure}, '
           f'global positions < 1e-9 mm: {worst_t < 1e-9}, rotations < 1e-12: {worst_R < 1e-12}')
-pc_fn = TU.PixelCalc(REAR, 256, 9, from_nominal)
+pc_fn = TU.PixelCalc(CARRIAGE, 256, 9, from_nominal)
 for b in (6, 8):
     centre, half, is_nominal = pc_fn.getBankNotch(b)
     chk.check(is_nominal and centre == (-145.0, -42.0, -425.0) and half == (15.0, 70.0, 60.0), f'bank {b}: notch {centre} {half}')
@@ -221,7 +237,7 @@ def check_notches(name, pc):
         chk.check(is_nominal and len(points) > 0 and margin > 0, f'{name} bank {b}: notch {centre} {half}, margin {margin}')
         print(f'  {name}: bank {b} box overlaps bank {b - 1} box (inside the nominal notch, smallest margin '
               f'{margin:.2f} mm), notch nominal: {is_nominal}')
-check_notches(NOMINAL, TU.PixelCalc(REAR, 256, 9))
+check_notches(NOMINAL, TU.PixelCalc(CARRIAGE, 256, 9))
 
 print('=' * 90)
 print('3. A calibrated rear bank, shifted and rotated')
@@ -229,28 +245,36 @@ a = np.radians(0.3)
 Ry = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
 F0, u0, w0, n0 = NOMINAL_BANKS[0]
 moved = dict(NOMINAL_BANKS)
-moved[0] = (F0 + np.array([3.0, -2.0, 25.0]), Ry @ u0, Ry @ w0, Ry @ n0)  # (the 25 mm along z must be ignored)
+moved[0] = (F0 + np.array([3.0, -2.0, 25.0]), Ry @ u0, Ry @ w0, Ry @ n0)  # (at the carriage zero position)
 rear_moved = write_calibration('rear-moved', moved)
-for rear_m in (5.0, 8.0):
-    tree = world(bank_calibration=rear_moved, rear_detector_distance_m=rear_m, beamstop_id=3)
-    a_cal = LokiAim.AimHelper(rear_m * 1000, 256, 9, rear_moved)
+for carriage in (0.0, 3000.0):
+    nominal_tree = world(detector_carriage_mm=carriage, beamstop_id=3)  # (built first: the checks below use the last world)
+    tree = world(bank_calibration=rear_moved, detector_carriage_mm=carriage, beamstop_id=3)
+    a_cal = LokiAim.AimHelper(carriage, 256, 9, rear_moved)
     R, t = transform(a_cal, 0)
     front = t + R @ np.array(TU.getFrontFaceCentreInBank(0))
-    expected_front = np.array([F0[0] + 3.0, F0[1] - 2.0, rear_m * 1000])
+    expected_front = np.array([F0[0] + 3.0, F0[1] - 2.0, F0[2] + 25.0 + carriage])  # carriage direction 0 0 1
     chk.check(np.abs(front - expected_front).max() < 1e-9 and np.abs(R[:, 0] - Ry @ n0).max() < 1e-12,
-              f'rear {rear_m} m: front face centre {front}, expected {expected_front}')
+              f'carriage {carriage} mm: front face centre {front}, expected {expected_front}')
     beamstop = [v for v in tree if v[1] == 'BoronMask-Beamstop']
     if chk.check(len(beamstop) == 1, 'no beamstop'):
         P = np.array(beamstop[0][4])
         depth = np.dot(R[:, 0], P - front)  # along the bank normal, from the detector front
-        chk.check(abs(P[0]) < 1e-9 and abs(P[1]) < 1e-9 and abs(depth + 50.0) < 1e-9,
-                  f'rear {rear_m} m: beamstop at {P}, {depth} mm from the detector front')
-        print(f'  rear {rear_m:g} m: front face centre {fmtvec(front, 3)} mm (z = rear distance), beamstop centre '
-              f'{fmtvec(P, 3)} mm: on the beam axis and {-depth:.3f} mm in front of the detector front')
+        # the beamstop moves with the bank: the same place in the bank frame as in the nominal geometry
+        a_nom_rear = LokiAim.AimHelper(carriage, 256)
+        Rn, tn = transform(a_nom_rear, 0)
+        Pn = np.array([v for v in nominal_tree if v[1] == 'BoronMask-Beamstop'][0][4])
+        local_cal, local_nom = R.T @ (P - t), Rn.T @ (Pn - tn)
+        chk.check(abs(Pn[0]) < 1e-9 and abs(Pn[1]) < 1e-9 and np.abs(local_cal - local_nom).max() < 1e-9
+                  and abs(depth + 50.0) < 1e-9,
+                  f'carriage {carriage} mm: beamstop at {P} (bank frame {local_cal}, nominal {local_nom}), {depth} mm from the detector front')
+        print(f'  carriage {carriage:g} mm: front face centre {fmtvec(front, 3)} mm (the file + carriage), beamstop centre '
+              f'{fmtvec(P, 3)} mm: moved with the bank (its nominal place in the bank frame, nominal on the beam '
+              f'axis at {fmtvec(Pn, 3)} mm), {-depth:.3f} mm in front of the detector front')
     overlaps = TU.dense_world_overlaps(200000, 1e-6)
-    chk.check(not overlaps, f'rear {rear_m} m: overlaps {overlaps}')
+    chk.check(not overlaps, f'carriage {carriage} mm: overlaps {overlaps}')
     nbad = 0
-    pc = TU.PixelCalc(rear_m * 1000, 256, 9, rear_moved)
+    pc = TU.PixelCalc(carriage, 256, 9, rear_moved)
     for p in range(0, a_cal.getBankPixelOffset(1), 17):
         t_ = a_cal.getTubeId(p, 0)
         s_ = a_cal.getStrawId(p, 0, t_)
@@ -260,16 +284,59 @@ for rear_m in (5.0, 8.0):
         if [h[0] for h in hist][0] != 'CountingGas' or copies[6] != 0 or copies[4] != t_ or copies[2] != s_ \
            or pc.getPixelId(0, copies[4], copies[2], *c) != p:
             nbad += 1
-    chk.check(nbad == 0, f'rear {rear_m} m: {nbad} bank 0 pixel centres not in their straw / other pixel id')
-    print(f'  rear {rear_m:g} m: no overlaps (dense check): {not overlaps}, bank 0 pixel centres in their straw '
+    chk.check(nbad == 0, f'carriage {carriage} mm: {nbad} bank 0 pixel centres not in their straw / other pixel id')
+    print(f'  carriage {carriage:g} mm: no overlaps (dense check): {not overlaps}, bank 0 pixel centres in their straw '
           f'with their pixel id: {nbad == 0}')
 
+
+# another carriage direction (a rail): the rear bank moves along it from its calibrated (carriage zero) position:
+# F + carriage * direction; the other banks do not move (a test direction near the SAM-606 rail, x -0.0012617)
+dx = -0.001262192
+direction = (dx, 0.0, np.sqrt(1 - dx**2))
+rail_path = write_calibration('rear-rail', moved, direction)
+with open(rail_path) as f:
+    rail_lines = f.read().splitlines()
+for carriage in (0.0, 5000.0):
+    a_rail = LokiAim.AimHelper(carriage, 256, 9, rail_path)
+    a_ref = LokiAim.AimHelper(carriage, 256, 9, rear_moved)
+    R, t = transform(a_rail, 0)
+    front = t + R @ np.array(TU.getFrontFaceCentreInBank(0))
+    expected_front = np.array([F0[0] + 3.0, F0[1] - 2.0, F0[2] + 25.0]) + carriage * np.array(direction)
+    others = max(np.abs(np.array(a_rail.getPixelCentreCoordinates(p)) - np.array(a_ref.getPixelCentreCoordinates(p))).max()
+                 for p in range(a_rail.getBankPixelOffset(1), a_rail.getTotalNumberOfPixels(), 997))
+    chk.check(np.abs(front - expected_front).max() < 1e-9 and np.abs(R[:, 0] - Ry @ n0).max() < 1e-12 and others == 0,
+              f'carriage direction, carriage {carriage} mm: front face centre {front}, expected {expected_front}, banks 1-8 {others}')
+    print(f'  carriage direction ({dx}, 0, ...), carriage {carriage:g} mm: front face centre {fmtvec(front, 3)} mm '
+          f'(x moved {carriage * dx:.3f} mm along the rail), banks 1-8 unchanged: {others == 0}')
+for bad, message in (('carriage_direction 0.1 0 1', 'unit vector'), ('carriage_direction 0 0 -1', 'z must be positive')):
+    path = os.path.abspath('bank_calibration_rear-bad.txt')
+    with open(path, 'w') as f:
+        f.write('\n'.join(line if not line.startswith('carriage_direction') else bad for line in rail_lines).replace('rear-rail', 'rear-bad') + '\n')
+    try:
+        LokiAim.AimHelper(CARRIAGE, 256, 9, path)
+        chk.check(False, f'{bad}: accepted')
+    except Exception as error:
+        chk.check(message in str(error), f'{bad}: {error}')
+        print(f'  {bad}: rejected ({message})')
+# the intended geometry (nominal-cad-geometry, format 2 with carriage_direction 0 0 1) and the nominal Geant4 geometry
+# move the rear bank along z only
+CARRIAGES = np.array([0.0, 2200.0, 5000.0])
+for name, zero in (('nominal-cad-geometry', 4999.8), ('nominal-geant4-geometry', 5000.0)):
+    fronts = []
+    for carriage in CARRIAGES:
+        R, t = transform(LokiAim.AimHelper(carriage, 64, 9, name), 0)
+        fronts.append(t + R @ np.array(TU.getFrontFaceCentreInBank(0)))
+    fronts = np.array(fronts)
+    chk.check(np.abs(fronts[:, :2] - fronts[0, :2]).max() < 1e-9 and np.abs(fronts[:, 2] - (zero + CARRIAGES)).max() < 1e-9,
+              f'{name}: the rear bank does not move along z only: {fronts}')
+    print(f'  {name}: rear bank front face centre at x, y {fmtvec(fronts[0, :2], 4)} mm, z {zero:g} mm + carriage, for '
+          f'the carriage at {", ".join(f"{c:g}" for c in CARRIAGES)} mm (along z only)')
 
 print('=' * 90)
 print(f'4. The {SAM606} calibration')
 chk.check(not any(explicit.isBankCalibrated(b) for b in range(NBANKS)), 'nominal-geant4-geometry has calibrated banks')
-sam = LokiAim.AimHelper(REAR, 256, 9, SAM606)
-pc_sam = TU.PixelCalc(REAR, 256, 9, SAM606)
+sam = LokiAim.AimHelper(CARRIAGE, 256, 9, SAM606)
+pc_sam = TU.PixelCalc(CARRIAGE, 256, 9, SAM606)
 print(f'{SAM606}: file {os.path.basename(pc_sam.getBankCalibrationFile())}, calibrated banks:',
       [b for b in range(NBANKS) if sam.isBankCalibrated(b)])
 chk.check([b for b in range(NBANKS) if sam.isBankCalibrated(b)] == list(range(NBANKS)), 'SAM-606: not all banks')
@@ -278,17 +345,22 @@ R0s, t0s = transform(sam, 0)  # bank 0 of SAM-606 is surveyed: not the nominal p
 chk.check(np.abs(R0 - R0s).max() > 1e-4 and np.abs(t0 - t0s).max() > 1.0, 'SAM-606: bank 0 is nominal')
 # the file values (read here independently of the C++ reader)
 fileF = {}
+fileDirection = None
 with open(pc_sam.getBankCalibrationFile()) as f:
     for line in f:
         words = line.split()
         if words and words[0] == 'bank':
             values = np.array([float(v) for v in words[2:]])
             fileF[int(words[1])] = values.reshape(4, 3)
-chk.check(sorted(fileF) == list(range(NBANKS)), 'the file does not have all 9 banks')
+        elif words and words[0] == 'carriage_direction':
+            fileDirection = np.array([float(v) for v in words[1:]])
+chk.check(sorted(fileF) == list(range(NBANKS)) and fileDirection is not None,
+          'the file does not have all 9 banks and the carriage direction')
+print(f'{SAM606}: carriage direction {fmtvec(fileDirection, 9)} (the surveyed rail)')
 for b in range(NBANKS):
     F, u, w, n = fileF[b]
-    if b == 0:
-        F = np.array([F[0], F[1], REAR])  # the rear detector distance replaces the z of the file
+    if b == 0:  # the rear bank: F of the file (the carriage zero position) + carriage * the carriage direction (rail)
+        F = F + CARRIAGE * fileDirection
     s = -1.0 if b in UPSIDE_DOWN else 1.0
     R, t = transform(sam, b)
     chk.check(np.abs(R - np.column_stack([n, s * w, -s * u])).max() < 1e-15, f'bank {b}: rotation is not [n | s w | -s u]')
@@ -299,13 +371,13 @@ for b in range(NBANKS):
     print(f'  bank {b}: front face centre F {fmtvec(F, 3)} mm, bank centre moved by {fmtvec(t - tn, 3)} mm, '
           f'rotated by {angle:.3f} deg from nominal')
 
-# Pixel positions of loki-geometry for the same survey (256 pixels per straw), hard-coded, with the rear bank at
-# the same rear detector distance as here:
-# LokiGeometry('2026-September-SAM-606', rear_detector_distance=5000.0).pixel_centre(pixel id)
+# Pixel positions of loki-geometry for the same survey (256 pixels per straw), hard-coded, with the detector carriage
+# at the same position as here:
+# LokiGeometry('2026-September-SAM-606', detector_carriage=0.0).pixel_centre(pixel id)
 LOKI_GEOMETRY_PIXELS = [
-    (0, (494.779005, 783.073521, 5018.740379)),  # bank 0
-    (200703, (-500.155945, -775.638200, 5032.909885)),  # bank 0
-    (401407, (-500.113823, -763.001557, 5085.410489)),  # bank 0
+    (0, (501.087509, 783.073521, 5004.397628)),  # bank 0
+    (200703, (-493.847441, -775.638200, 5018.567134)),  # bank 0
+    (401407, (-493.805320, -763.001557, 5071.067739)),  # bank 0
     (401408, (496.310765, 709.679756, 2909.565866)),  # bank 1
     (458829, (195.478000, 702.174041, 2962.751128)),  # bank 1
     (516095, (-499.721977, 275.006691, 3014.770711)),  # bank 1
@@ -339,9 +411,53 @@ chk.check(worst < 1e-6, f'pixel centres differ from loki-geometry by {worst:.2e}
 print(f'  pixel centres vs loki-geometry ({len(LOKI_GEOMETRY_PIXELS)} pixels of all banks): '
       f'within 1e-6 mm: {worst < 1e-6}')
 
+# the rear bank on the surveyed rail vs the same file with the carriage direction 0 0 1 (along z)
+with open(pc_sam.getBankCalibrationFile()) as f:
+    sam_lines = f.read().splitlines()
+direction = np.array([float(v) for v in next(l for l in sam_lines if l.startswith('carriage_direction')).split()[1:]])
+previous_path = os.path.abspath('bank_calibration_sam606-previous.txt')
+with open(previous_path, 'w') as f:
+    f.write('\n'.join('carriage_direction 0 0 1' if l.startswith('carriage_direction') else
+                      l.replace(f'name {SAM606}', 'name sam606-previous') for l in sam_lines) + '\n')
+F0 = fileF[0][0]  # bank 0 at the carriage zero position (the 5 m position)
+# bank 0 as surveyed at the 10 m position (SAM-606 Rev2, the carriage at 5000 mm)
+SURVEYED_F0 = (-2.7114225019785714, 0.54001641379733023, 9985.6532695260612)
+chk.check(np.abs(F0 + 5000.0 * direction - np.array(SURVEYED_F0)).max() < 1e-9,
+          f'bank 0 F {F0} is not the surveyed one moved back by 5000 mm along the rail')
+print(f'{SAM606}: bank 0 at the carriage zero position F {fmtvec(F0, 4)} mm = the 10 m survey {fmtvec(SURVEYED_F0, 4)} mm '
+      f'moved back by 5000 mm * the carriage direction')
+for label, carriage in (('carriage 0 (the 5 m position)', 0.0), ('carriage 2200 mm (Rev3)', 2200.0),
+                        ('carriage 5000 mm (10 m, the survey)', 5000.0)):
+    a_new = LokiAim.AimHelper(carriage, 256, 9, SAM606)
+    a_old = LokiAim.AimHelper(carriage, 256, 9, previous_path)
+    # previous: along the beam (0, 0, carriage); now: carriage * direction
+    expected = carriage * (direction - np.array([0.0, 0.0, 1.0]))
+    worst_others = worst_bank0 = 0.0
+    n0 = 0
+    for p in range(0, a_new.getTotalNumberOfPixels(), 499):
+        d = np.array(a_new.getPixelCentreCoordinates(p)) - np.array(a_old.getPixelCentreCoordinates(p))
+        if a_new.getBankId(p) == 0:
+            worst_bank0 = max(worst_bank0, np.abs(d - expected).max())
+            n0 += 1
+        else:
+            worst_others = max(worst_others, np.abs(d).max())
+    R, t = transform(a_new, 0)
+    front = t + R @ np.array(TU.getFrontFaceCentreInBank(0))
+    expected_front = F0 + carriage * direction
+    chk.check(worst_bank0 < 1e-9 and worst_others == 0 and np.abs(front - expected_front).max() < 1e-9,
+              f'{label}: bank 0 {worst_bank0:.1e} mm from the rail, banks 1-8 {worst_others:.1e} mm, front {front}')
+    print(f'  {label}: bank 0 = previous + {fmtvec(expected, 4)} mm ({n0} pixels within 1e-9 mm: '
+          f'{worst_bank0 < 1e-9}), banks 1-8 unchanged: {worst_others == 0}; front face centre {fmtvec(front, 4)} mm')
+front_10m = (lambda a: (lambda R, t: t + R @ np.array(TU.getFrontFaceCentreInBank(0)))(*transform(a, 0)))(
+    LokiAim.AimHelper(5000.0, 256, 9, SAM606))
+chk.check(np.abs(front_10m - np.array(SURVEYED_F0)).max() < 1e-9,
+          f'carriage 5000: bank 0 front face {front_10m} is not where the 10 m survey put it')
+print(f'  carriage 5000 mm: bank 0 where the 10 m survey put it ({fmtvec(front_10m, 4)} mm): '
+      f'{np.abs(front_10m - np.array(SURVEYED_F0)).max() < 1e-9}')
+
 for N in (8, 256):
-    a = LokiAim.AimHelper(REAR, N, 9, SAM606)
-    pc = TU.PixelCalc(REAR, N, 9, SAM606)
+    a = LokiAim.AimHelper(CARRIAGE, N, 9, SAM606)
+    pc = TU.PixelCalc(CARRIAGE, N, 9, SAM606)
     nbad = n = 0
     for p in range(0, a.getTotalNumberOfPixels(), 1 if N == 8 else 13):
         b = a.getBankId(p)
@@ -375,6 +491,28 @@ for lv in sorted(masks_sam):
 
 # notches: nominal, and they contain the overlap region of the bank boxes
 check_notches(SAM606, pc_sam)
+
+print('=' * 90)
+print('5. The beamstop on the detector carriage, and the accepted carriage positions of the pixel tools')
+direction = np.array(LokiAim.AimHelper(0.0, 2, 9, SAM606).getCarriageDirection())
+zero = LokiAim.AimHelper(0.0, 2, 9, SAM606)
+for carriage in (2200.0, 5000.0):
+    aim_c = LokiAim.AimHelper(carriage, 2, 9, SAM606)
+    moved = np.array(aim_c.getBeamstopPosition()) - np.array(zero.getBeamstopPosition())
+    chk.check(np.abs(moved - carriage * direction).max() < 1e-9, f'carriage {carriage}: the beamstop moved by {moved}')
+    R, _ = transform(aim_c, 0)
+    in_front = np.array(aim_c.getRearBankFrontFaceCentre()) - np.array(aim_c.getBeamstopPosition())
+    chk.check(np.abs(in_front - 50.0 * R[:, 0]).max() < 1e-9,
+              f'carriage {carriage}: the beamstop is not 50 mm in front of the rear bank along its normal: {in_front}')
+    print(f'  carriage {carriage:.0f} mm: beamstop at {fmtvec(aim_c.getBeamstopPosition(), 3)} mm, moved by carriage * the '
+          f'carriage direction, 50 mm in front of the rear bank along its normal')
+for carriage in (0.0, 5000.0, 5000.092056378497, 5000.1):
+    chk.check(raises(LokiAim.AimHelper, carriage, 2, 9, SAM606) is None, f'carriage {carriage} rejected')
+for carriage in (-0.001, 5000.11, 10000.0, float('nan')):
+    error = raises(LokiAim.AimHelper, carriage, 2, 9, SAM606)
+    chk.check(error is not None and 'detector carriage must be 0-5000.1' in error, f'carriage {carriage} accepted: {error}')
+    print(f'  AimHelper with carriage {carriage} mm: rejected: {error is not None}')
+print('  carriage 0, 5000, 5000.092 (a motor readback) and 5000.1 mm: accepted')
 
 
 chk.finish()

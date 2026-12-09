@@ -13,7 +13,7 @@ import sys
 import G4GeoLoki.LokiAimHelper as LokiAim
 
 def pixel_file(*extra):
-    r = subprocess.run(['sb_g4geoloki_writepixelfile', '--rearDetectorDistance=5', '--strawPixelNumber=2', '--print', *extra],
+    r = subprocess.run(['sb_g4geoloki_writepixelfile', '--detectorCarriage=0', '--strawPixelNumber=2', '--print', *extra],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode != 0:
         print(r.stdout[-3000:])
@@ -25,7 +25,7 @@ explicit = pixel_file('--bankCalibration=2026-September-SAM-606')
 nominal = pixel_file('--bankCalibration=nominal-geant4-geometry')
 print(f'default bank calibration: {LokiAim.DEFAULT_BANK_CALIBRATION}')
 print(f'{len(lines)} pixels, sha256 of the output {hashlib.sha256(chr(10).join(lines).encode()).hexdigest()}')
-aim = LokiAim.AimHelper(5000.0, 2)
+aim = LokiAim.AimHelper(0.0, 2)
 for bank in range(9):
     first, last = aim.getBankPixelOffset(bank), aim.getBankPixelOffset(bank + 1) - 1
     print(f'bank {bank}: {lines[first]}  ...  {lines[last]}')

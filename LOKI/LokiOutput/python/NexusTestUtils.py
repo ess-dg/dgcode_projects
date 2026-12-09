@@ -48,7 +48,7 @@ def _libmcpl():
 def detection_user_data(geometry, weights_divided=True, extra=None):
     """The header user data of a detection file of the analysis (the GRIFF user data of the simulation)."""
     data = dict(analysis_straw_pixel_number=str(geometry['straw_pixel_number']),
-                rear_detector_distance_m=repr(float(geometry['rear_detector_distance_m'])),
+                detector_carriage_mm=repr(float(geometry['detector_carriage_mm'])),
                 bank_calibration=geometry['bank_calibration'], bank_shifts_mm='',
                 bank_calibration_text=geometry['bank_calibration_text'], aiming_bank_id='',
                 nominal_source_sample_distance_meters='23.5', mcpl_universal_weight='0',
@@ -112,7 +112,7 @@ def realistic_detections(helper, n, rng, bank=0, wavelength=(3.0, 11.0), source_
 
 
 def write_template(path, helper, pixels, positions, carriage_mm=4999.96, start_time='2026-10-23T12:51:49.503Z',
-                   carriage_entries=3):
+                   carriage_entries=3, carriage_vector=None):
     """A small LoKI-like NeXus template: as the measured files in structure (banks with detector numbers, pixel offsets
     relative to their transformation chains, bank 0 on the detector carriage NXlog, empty NXevent_data of the file
     writer's dtypes, monitors with positions, source at the origin, sample, an NXuser and a time-dependent log)."""
@@ -183,9 +183,13 @@ def write_template(path, helper, pixels, positions, carriage_mm=4999.96, start_t
         values = np.concatenate([values, [carriage_mm + 500.0]])  # an entry after the start (ignored)
         times = np.concatenate([times, [start_ns + 3_600_000_000_000]])
         nxlog(car, 'value', values, 'mm', times, source='LOKI-DtCar1:MC-LinX-01:Mtr.RBV')
+        # the carriage moves bank 0 along the carriage direction of the simulated geometry (as loki-geometry's files),
+        # or along carriage_vector (e.g. (0, 0, 1), the ESS template of 2026)
+        direction = np.array(helper.getCarriageDirection() if carriage_vector is None else carriage_vector, dtype=float)
         motion = nxlog(tr, 'motion', [], 'mm', [], depends_on='/entry/instrument/detector_carriage/transformations/detector_carriage_zero',
-                       transformation_type='translation', vector=np.array([0, 0, 1], np.float32))
-        # banks: bank 0 on the carriage (z = carriage - rear distance + pixel z), others with a fixed translation
+                       transformation_type='translation', vector=direction.astype(np.float32))
+        # banks: bank 0 on the carriage (its positions at the carriage zero position: the simulated positions moved back
+        # by the simulated carriage), the others with a fixed translation
         for bank in range(9):
             first, n = helper.getBankPixelOffset(bank), helper.getNumberOfPixels(bank)
             g = inst.create_group(f'loki_detector_{bank}')
@@ -195,7 +199,7 @@ def write_template(path, helper, pixels, positions, carriage_mm=4999.96, start_t
             tg.attrs['NX_class'] = 'NXtransformations'
             if bank == 0:
                 translation(tg, 'translation', 0.0, (0.1, 0.2, 0.3), depends_on=motion.name)
-                p[:, 2] -= carriage_mm / 1000.0  # the carriage motion adds it back
+                p -= helper.getDetectorCarriage() / 1000.0 * direction  # the carriage motion adds it back
             else:
                 shift = np.array([0.0, 0.0, 1.0])
                 translation(tg, 'translation', 1.0, shift)

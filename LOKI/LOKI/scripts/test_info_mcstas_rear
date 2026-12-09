@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+
+# sb_loki_info --mcstas_rear: the rear bank front face centre, the beamstop centre (carriage zero position, [m]) and the
+# carriage direction of the default bank calibration, which the McStas model LOKI_main.instr (DMSC instrument models,
+# DECLARE: loki_rear_front_at_zero, loki_beamstop_at_zero, loki_carriage_direction) holds as constants:
+#  1. the printed values are the constants of LOKI_main.instr (copied below: a change of the calibration or of the
+#     beamstop placement shows here and needs new values in LOKI_main.instr);
+#  2. the front face centre is that of loki-geometry 0.5.0 (bank calibration 2026-September-SAM-606, carriage 0);
+#  3. the beamstop centre is 50 mm in front of the front face centre along the normal of the rear bank;
+#  4. the carriage direction is the carriage_direction line of the bank calibration file.
+
+import subprocess
+import sys
+import numpy as np
+import G4GeoLoki.LokiAimHelper as LokiAim
+
+failures = []
+def check(ok, message):
+    if not ok:
+        failures.append(message)
+        print('FAILURE: ' + message)
+
+# the constants of LOKI_main.instr (DECLARE) [m]
+MCSTAS_REAR_FRONT_AT_ZERO = '0.003597081, 0.000540016, 4.985657249'
+MCSTAS_BEAMSTOP_AT_ZERO = '0.003548173, 0.000467246, 4.935657326'
+MCSTAS_CARRIAGE_DIRECTION = '-0.0012617006891814, 0, 0.999999204055369'
+# loki-geometry 0.5.0: LokiGeometry('2026-September-SAM-606').bank(0).front_face_centre [mm]
+LOKI_GEOMETRY_FRONT_AT_ZERO = (3.597081, 0.540016, 4985.657249)
+
+out = subprocess.run(['sb_loki_info', '--mcstas_rear'], stdout=subprocess.PIPE, text=True, check=True).stdout
+lines = {line.split('  ')[1].strip(): line.split('  ', 2)[2].strip() for line in out.splitlines() if line.startswith('  ')}
+print(out.strip().splitlines()[-4])
+for label, value in lines.items():
+    print(f'  {label}: {value}')
+front, beamstop, direction = lines['rear front face centre'], lines['beamstop centre'], lines['carriage direction']
+
+check(front == MCSTAS_REAR_FRONT_AT_ZERO, f'front face centre {front}, LOKI_main.instr: {MCSTAS_REAR_FRONT_AT_ZERO}')
+check(beamstop == MCSTAS_BEAMSTOP_AT_ZERO, f'beamstop centre {beamstop}, LOKI_main.instr: {MCSTAS_BEAMSTOP_AT_ZERO}')
+check(direction == MCSTAS_CARRIAGE_DIRECTION, f'carriage direction {direction}, LOKI_main.instr: {MCSTAS_CARRIAGE_DIRECTION}')
+print('1. the values of LOKI_main.instr (DECLARE): ' + ('yes' if not failures else 'NO'))
+
+f = 1000.0 * np.array([float(v) for v in front.split(',')])
+check(np.abs(f - LOKI_GEOMETRY_FRONT_AT_ZERO).max() < 1e-6, f'front face {f} mm, loki-geometry {LOKI_GEOMETRY_FRONT_AT_ZERO} mm')
+print(f'2. front face centre = loki-geometry within 1e-6 mm: {np.abs(f - LOKI_GEOMETRY_FRONT_AT_ZERO).max() < 1e-6}')
+
+aim = LokiAim.AimHelper(0.0, 256, 9, LokiAim.DEFAULT_BANK_CALIBRATION)
+R, _ = aim.getBankTransform(0)
+normal = np.array(R)[:, 0]
+b = 1000.0 * np.array([float(v) for v in beamstop.split(',')])
+check(np.abs((f - b) - 50.0 * normal).max() < 1e-5, f'the beamstop is not 50 mm in front of the front face: {f - b}')
+print(f'3. beamstop 50 mm in front of the front face along the bank normal ({", ".join(f"{v:.6f}" for v in normal)}): '
+      f'{np.abs((f - b) - 50.0 * normal).max() < 1e-5}')
+
+text = LokiAim.bankCalibrationText(LokiAim.DEFAULT_BANK_CALIBRATION, '')
+line = next(l for l in text.splitlines() if l.startswith('carriage_direction '))
+in_file = np.array([float(v) for v in line.split()[1:]])
+d = np.array([float(v) for v in direction.split(',')])
+check(np.abs(d - in_file).max() < 1e-15, f'carriage direction {d}, the calibration file: {in_file}')
+print(f'4. carriage direction = the carriage_direction line of {LokiAim.DEFAULT_BANK_CALIBRATION}: {np.abs(d - in_file).max() < 1e-15}')
+
+print(f'failures: {len(failures)}')
+sys.exit(1 if failures else 0)

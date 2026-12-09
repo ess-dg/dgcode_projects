@@ -15,8 +15,8 @@ The file (h5py and scipp friendly; NeXus-like names, but not a NeXus file):
       counts            (n,) float64  the simulated counts: the sum of the weights of the hits
       counts_variance   (n,) float64  their variance: the sum of the squared weights (= counts for unweighted events)
       x_position, y_position, z_position (n,) float64 [m]
-                                      the pixel centres of the simulated geometry (its bank calibration and rear detector
-                                      distance): x horizontal (positive to the left looking along the beam), y up, z
+                                      the pixel centres of the simulated geometry (its bank calibration and detector
+                                      carriage): x horizontal (positive to the left looking along the beam), y up, z
                                       along the beam, origin at the sample position
       tube, straw, pixel (n,) int32   the indices in the bank (detector_number - first = (tube * 7 + straw) * pixels + pixel;
                                       tube = layer * tubes_per_layer + row)
@@ -25,7 +25,7 @@ The file (h5py and scipp friendly; NeXus-like names, but not a NeXus file):
   and the /entry attributes neutrons_per_source_event and rate_1Ci_per_count_per_s.
 
 Older analysis outputs (no h_neutron_pixel_hit_w2: e.g. the final runs of the detector test on LUMI, whose GRIFF files
-are gone) do not record the geometry: give it with --rear-detector-distance, --bank-calibration and, for moved banks,
+are gone) do not record the geometry: give it with --detector-carriage, --bank-calibration and, for moved banks,
 --bank-shifts, as in the simulation (a WARNING reminds of this); their counts_variance is the counts.
 
 Loading with scipp (h5py + scipp, outside dgcode): LokiOutput/data/hdf5_scipp_snippet.py.
@@ -57,7 +57,7 @@ class SimulatedCounts:
         self.counts = counts          # (pixels,) sum of weights, pixel-id order
         self.variances = variances    # (pixels,) sum of squared weights, or None (older outputs)
         self.n_events = n_events      # generated events (count_initial_neutrons)
-        self.geometry = geometry      # rear_detector_distance_m, straw_pixel_number, bank_calibration[_text]
+        self.geometry = geometry      # detector_carriage_mm, straw_pixel_number, bank_calibration[_text]
         self.sources = sources        # the input files
 
 
@@ -65,7 +65,10 @@ def parse_geometry_comment(comment):
     """The geometry recorded in the comment of h_neutron_pixel_hit_w2 by the analysis."""
     head, _, text = comment.partition('bank_calibration_text:\n')
     geometry = dict(line.split('=', 1) for line in head.splitlines() if '=' in line)
-    geometry['rear_detector_distance_m'] = float(geometry['rear_detector_distance_m'])
+    if 'detector_carriage_mm' not in geometry:
+        raise ValueError('the analysis output records no detector_carriage_mm (made with rear_detector_distance_m, '
+                         'before the detector carriage input): rerun the analysis with the current code')
+    geometry['detector_carriage_mm'] = float(geometry['detector_carriage_mm'])
     geometry['straw_pixel_number'] = int(geometry['straw_pixel_number'])
     geometry['bank_calibration_text'] = text
     return geometry
@@ -103,7 +106,7 @@ def _read_output(path):
 
 def read_counts(paths, given_geometry=None):
     """Add up the pixel counts of the analysis outputs. given_geometry: for outputs without the recorded geometry (older
-    analyses): rear_detector_distance_m, bank_calibration and optionally bank_shifts_mm (the straw pixel number is the
+    analyses): detector_carriage_mm, bank_calibration and optionally bank_shifts_mm (the straw pixel number is the
     histogram binning)."""
     counts = variances = recorded = None
     n_events = 0.0
@@ -118,7 +121,7 @@ def read_counts(paths, given_geometry=None):
         if (geometry is None) != (recorded is None):
             raise ValueError(f'{shist}: older analysis output (no {PIXEL_W2_HIST}) mixed with newer ones')
         if geometry != recorded:
-            raise ValueError(f'{shist}: another geometry than {sources[0]} (bank calibration, rear detector distance '
+            raise ValueError(f'{shist}: another geometry than {sources[0]} (bank calibration, detector carriage '
                              'or pixels per straw); only outputs of the same geometry can be added up')
         if c.shape != counts.shape:
             raise ValueError(f'{shist}: {c.size} pixels, but {sources[0]} has {counts.size}')
@@ -129,10 +132,10 @@ def read_counts(paths, given_geometry=None):
         if given_geometry:
             raise ValueError(f'{sources[0]}: the geometry is recorded in the analysis output; do not give it')
         return SimulatedCounts(counts, variances, n_events, recorded, sources)
-    if not given_geometry or 'rear_detector_distance_m' not in given_geometry or 'bank_calibration' not in given_geometry:
+    if not given_geometry or 'detector_carriage_mm' not in given_geometry or 'bank_calibration' not in given_geometry:
         raise ValueError(f'{sources[0]}: no recorded geometry (an analysis from before {PIXEL_W2_HIST}): give the '
-                         'rear detector distance and the bank calibration of the simulation')
-    geometry = dict(rear_detector_distance_m=float(given_geometry['rear_detector_distance_m']),
+                         'detector carriage and the bank calibration of the simulation')
+    geometry = dict(detector_carriage_mm=float(given_geometry['detector_carriage_mm']),
                     straw_pixel_number=pixels_per_straw, bank_calibration=given_geometry['bank_calibration'],
                     bank_calibration_text=LokiAim.bankCalibrationText(given_geometry['bank_calibration'],
                                                                       given_geometry.get('bank_shifts_mm', '')))
@@ -141,15 +144,15 @@ def read_counts(paths, given_geometry=None):
 
 def aim_helper(geometry):
     """The AimHelper of the simulated geometry."""
-    rear_mm = geometry['rear_detector_distance_m'] * 1000.0
+    carriage_mm = geometry['detector_carriage_mm']
     pixels = geometry['straw_pixel_number']
     text = geometry['bank_calibration_text']
     if not text:  # the nominal geometry, or an older output (by name)
-        return LokiAim.AimHelper(rear_mm, pixels, NUMBER_OF_BANKS, geometry['bank_calibration'])
+        return LokiAim.AimHelper(carriage_mm, pixels, NUMBER_OF_BANKS, geometry['bank_calibration'])
     with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:  # the placements recorded by the simulation
         f.write(text)
         f.flush()
-        return LokiAim.AimHelper(rear_mm, pixels, NUMBER_OF_BANKS, f.name)
+        return LokiAim.AimHelper(carriage_mm, pixels, NUMBER_OF_BANKS, f.name)
 
 
 def pixel_positions(helper, pixels):
@@ -206,7 +209,7 @@ def write(counts, out, attributes=None, scaled_counts=None):
         e.attrs['bank_calibration'] = geometry['bank_calibration']
         if geometry['bank_calibration_text']:
             e.attrs['bank_calibration_text'] = geometry['bank_calibration_text']
-        e.attrs['rear_detector_distance_m'] = geometry['rear_detector_distance_m']
+        e.attrs['detector_carriage_mm'] = geometry['detector_carriage_mm']
         e.attrs['pixels_per_straw'] = pixels
         if counts.variances is None:
             e.attrs['counts_variance_note'] = ('analysis output without the squared weights: counts_variance = counts '
@@ -234,8 +237,8 @@ def main(argv=None):
     parser.add_argument('--ambe-yield', type=float, default=None,
                         help='AmBe source: neutrons per source neutron (printed by AmBeSourceGen), for the rate at 1 Ci; '
                              'by default taken from the simulation logs of simanachain directories')
-    parser.add_argument('--rear-detector-distance', type=float, default=None, metavar='M',
-                        help='only for analysis outputs without the recorded geometry: rear_detector_distance_m')
+    parser.add_argument('--detector-carriage', type=float, default=None, metavar='MM',
+                        help='only for analysis outputs without the recorded geometry: detector_carriage_mm')
     parser.add_argument('--bank-calibration', default=None, metavar='NAME',
                         help='only for analysis outputs without the recorded geometry: bank_calibration')
     parser.add_argument('--bank-shifts', default=None, metavar='SHIFTS',
@@ -246,8 +249,8 @@ def main(argv=None):
     if not inputs:
         parser.error('no input')
     given_geometry = {}
-    if args.rear_detector_distance is not None:
-        given_geometry['rear_detector_distance_m'] = args.rear_detector_distance
+    if args.detector_carriage is not None:
+        given_geometry['detector_carriage_mm'] = args.detector_carriage
     if args.bank_calibration is not None:
         given_geometry['bank_calibration'] = args.bank_calibration
     if args.bank_shifts is not None:
@@ -267,7 +270,7 @@ def main(argv=None):
         parser.exit(1, f'ERROR: {error}\n')
     print(f'Created {args.output}: {len(inputs)} analysis output(s), {counts.n_events:g} source events, '
           f'{counts.counts.sum():g} counts (sum of weights), bank calibration {counts.geometry["bank_calibration"]}, '
-          f'rear detector distance {counts.geometry["rear_detector_distance_m"]:g} m, '
+          f'detector carriage {counts.geometry["detector_carriage_mm"]:g} mm, '
           f'{counts.geometry["straw_pixel_number"]} pixels per straw{rate_note}')
     if counts.variances is None:
         print(f'WARNING: older analysis output (no {PIXEL_W2_HIST}): the geometry is the one given here, not recorded by '

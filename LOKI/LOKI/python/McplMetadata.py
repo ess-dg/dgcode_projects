@@ -13,7 +13,7 @@ analysis (detectionEvents.mcpl, which keep the McStas header as blobs next to th
   weights by initial_ray_count (simple-build-dgcode >= 2.1.0: the detection weights are then in n/s).
 
 --get prints the values of fields or McStas parameters, one per line (for the submission scripts), e.g.
-  python3 -m LOKI.McplMetadata run_frontmid.mcpl.gz --get nparticles reardet beamstop
+  python3 -m LOKI.McplMetadata run_frontmid.mcpl.gz --get nparticles detector_carriage_mm beamstop_id
 --intensity reads all particles for the intensity in n/s: the sum of the weights / initial_ray_count (the sum of the
 weights for detection files whose weights MCPLGen already divided).
 

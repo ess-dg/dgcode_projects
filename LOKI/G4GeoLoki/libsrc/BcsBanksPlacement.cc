@@ -14,13 +14,15 @@ void BcsBanks::checkBankId(const int bankId) {
     throw std::out_of_range("BcsBanks: no bank " + std::to_string(bankId) + " (0-8)");
 }
 
-BcsBanks::BcsBanks(double rearBankDistance, int numberOfBanks, const std::string& bankCalibration)
-  : BcsBanks(rearBankDistance, numberOfBanks, BankCalibration::load(bankCalibration))
+const double BcsBanks::nominalRearBankDistanceAtCarriageZero = 5000.0 *Units::mm;
+
+BcsBanks::BcsBanks(double detectorCarriage, int numberOfBanks, const std::string& bankCalibration)
+  : BcsBanks(detectorCarriage, numberOfBanks, BankCalibration::load(bankCalibration))
 {
 }
 
-BcsBanks::BcsBanks(double rearBankDistance, int numberOfBanks, const BankCalibration& bankCalibration)
-  : m_rearBankDistance(rearBankDistance),
+BcsBanks::BcsBanks(double detectorCarriage, int numberOfBanks, const BankCalibration& bankCalibration)
+  : m_detectorCarriage(detectorCarriage),
     m_numberOfBanks(numberOfBanks),
     m_bankCalibration(bankCalibration)
 {
@@ -30,8 +32,11 @@ BcsBanks::BcsBanks(double rearBankDistance, int numberOfBanks, const BankCalibra
     if (!m_bankCalibration.hasBank(bankId))
       continue;
     BankCalibration::Bank bank = m_bankCalibration.getBank(bankId);
-    if (bankId == 0) // the rear bank moves along the beam: its distance is the rear detector distance (as nominal)
-      bank.frontFaceCentre[2] = m_rearBankDistance;
+    if (bankId == 0) { // the rear bank: from its calibrated (carriage zero) position along the carriage direction
+      const auto& direction = m_bankCalibration.carriageDirection();
+      for (int i = 0; i < 3; i++)
+        bank.frontFaceCentre[i] += m_detectorCarriage * direction[i];
+    }
     m_calibratedTransforms[bankId] = transformFromPlacement(bankId, bank);
   }
 }
@@ -83,7 +88,8 @@ namespace {
 
 BankCalibration::Bank BcsBanks::nominalBankPlacement(const int bankId) const {
   checkBankId(bankId);
-  const double distance = bankId == 0 ? m_rearBankDistance : bankDistance[bankId] *Units::mm;
+  // the rear bank: at the carriage zero position plus the carriage position (along the beam)
+  const double distance = bankId == 0 ? nominalRearBankDistanceAtCarriageZero + m_detectorCarriage : bankDistance[bankId] *Units::mm;
   const double positionAngle = bankPositionAngle[bankId] *Units::deg;
   const double normalAngle = calcBankRotation(bankId); // between the layer normal and the beam axis
   const auto& side = bankSideDirection[bankId];
@@ -123,4 +129,24 @@ BankTransform BcsBanks::transformFromPlacement(const int bankId, const BankCalib
       transform.translation[i] -= transform.rotation[i][j] * frontFaceCentreInBank[j];
   }
   return transform;
+}
+
+std::array<double,3> BcsBanks::getRearBankFrontFaceCentre() const {
+  const BankTransform transform = getBankTransform(0);
+  return transform.toGlobal(getFrontFaceCentreInBank(0));
+}
+
+std::array<double,3> BcsBanks::getBeamstopPositionInBankFrame() const {
+  // 5 cm in front of the detector front, where the beam axis (world x = y = 0) crosses that depth in the NOMINAL
+  // placement of the rear bank
+  const double depth = -getBankHalfSizeInBankFrame(0)[0] + detectorSystemFrontDistanceFromBankFront(0) - 5.0 *Units::cm;
+  const BankTransform transform = getNominalBankTransform(0);
+  const auto& R = transform.rotation;
+  const auto& t = transform.translation;
+  const double z = (depth + R[0][0]*t[0] + R[1][0]*t[1] + R[2][0]*t[2]) / R[2][0]; // n.(P - t) = depth
+  return transform.toLocal({0.0, 0.0, z});
+}
+
+std::array<double,3> BcsBanks::getBeamstopPosition() const {
+  return getBankTransform(0).toGlobal(getBeamstopPositionInBankFrame());
 }

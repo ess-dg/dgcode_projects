@@ -28,7 +28,7 @@ Total placements checked for overlaps: 6579
    StrawWall                        checked:  1568  problems: 0
    TubeWall-SI-7615-061             checked:   896  problems: 0
 ================================================================================
-Configuration: bank_calibration=nominal-geant4-geometry, rear_detector_distance_m=10.0, beamstop_id=3, with_rear_calibration_mask=True
+Configuration: bank_calibration=nominal-geant4-geometry, detector_carriage_mm=5000.0, beamstop_id=3, with_rear_calibration_mask=True
 World daughters: 13
 Total placements checked for overlaps: 6592
    AlPanel-SI-7615-142.0            checked:   112  problems: 0
@@ -99,7 +99,7 @@ Total placements checked for overlaps: 6579
    StrawWall                        checked:  1568  problems: 0
    TubeWall-SI-7615-061             checked:   896  problems: 0
 ================================================================================
-Configuration: bank_calibration=2026-September-SAM-606, rear_detector_distance_m=10.0, beamstop_id=3, with_rear_calibration_mask=True
+Configuration: bank_calibration=2026-September-SAM-606, detector_carriage_mm=5000.0, beamstop_id=3, with_rear_calibration_mask=True
 World daughters: 13
 Total placements checked for overlaps: 6592
    AlPanel-SI-7615-142.0            checked:   112  problems: 0

@@ -241,7 +241,10 @@ namespace {
 GeoBCS::GeoBCS()
   : GeoConstructBase("G4GeoLoki/GeoBCSBanks"){
   // declare all parameters that can be used from the command line,
-  addParameterDouble("rear_detector_distance_m", 5.0, 4.0, 10.0); // default, min, max
+  // the position of the detector carriage of the rear bank (0) [mm], 0-5000: 0 at its zero position (the 5 m position),
+  // as the detector_carriage motor of the instrument; the rear bank is at its calibrated zero position + this value along
+  // the carriage direction of the bank calibration (nominal: along the beam, front face at 5 m + this value)
+  addParameterDouble("detector_carriage_mm", 0.0, 0.0, 5000.0); // default, min, max
   addParameterInt("beamstop_id", 0, 0, 5); // id [1-5] from ESS-1178830 Table 4.6 'Selected beamstop sizes' (0 = no beamstop)
   // the calibration mask of the rear bank (the manufactured plate, drawing SI-7615-993, see CalibMasks::RearPlate)
   addParameterBoolean("with_rear_calibration_mask", false);
@@ -312,8 +315,8 @@ GeoBCS::GeoBCS()
   addParameterString("bank_calibration", BankCalibration::defaultName);
   // banks moved from their calibrated positions (e.g. on their rails for a measurement): "bank:dx,dy,dz;..." [mm, world
   // frame], e.g. "2:0,0,700;4:0,0,700"; the absorber strips and plates of a shifted bank (given for its calibrated
-  // position) move with it; the analysis gets the shifted placements with the recorded calibration text. The z of the
-  // rear bank (0) is rear_detector_distance_m: a dz of bank 0 is an error
+  // position) move with it; the analysis gets the shifted placements with the recorded calibration text. The rear bank
+  // (0) moves with detector_carriage_mm (along the carriage direction): a dz of bank 0 is an error
   addParameterString("bank_shifts_mm", "");
 
   addParameterString("world_material","G4_Vacuum");
@@ -437,21 +440,15 @@ G4LogicalVolume *GeoBCS::createBankLV(int bankId){
   const int beamstopId = getParameterInt("beamstop_id");
   if (bankId == 0 && beamstopId) { // beamstopId==0 means no beamstop
     const std::string maskName = BoronMasks::beamstopName;
-    const double detBankFrontDistance = banks->detectorSystemFrontDistanceFromBankFront(bankId);
-    const double distanceFromDetectorFront = 5*Units::cm;
 
     const double width = banks->getBeamstopSize(beamstopId, 0);
     const double height = banks->getBeamstopSize(beamstopId, 1);
     const double thickness = banks->getBeamstopSize(beamstopId, 2);
 
-    // on the beam axis (world x = y = 0), 5 cm in front of the detector front: the point of the beam axis at that
-    // depth, in the bank frame (this compensates the bank elevation, also of a calibrated bank)
-    const double depth = -bankHalfSize[0] + detBankFrontDistance - distanceFromDetectorFront;
-    const BankTransform transform = banks->getBankTransform(bankId);
-    const auto& R = transform.rotation;
-    const auto& t = transform.translation;
-    const double z = (depth + R[0][0]*t[0] + R[1][0]*t[1] + R[2][0]*t[2]) / R[2][0]; // n.(P - t) = depth
-    const auto local = transform.toLocal({0.0, 0.0, z});
+    // 5 cm in front of the detector front, at its NOMINAL place in the bank (BcsBanks::getBeamstopPositionInBankFrame):
+    // the beamstop is on the detector carriage, so it moves with the rear bank (its survey offsets, its move along the
+    // carriage direction, its rotation), at the same place in the bank frame as in the nominal geometry
+    const auto local = banks->getBeamstopPositionInBankFrame();
     const G4ThreeVector position(local[0], local[1], local[2]);
     place(new G4Box(maskName, 0.5* thickness, 0.5* height, 0.5* width),
           BoronMasks::maskMaterial,
@@ -686,16 +683,15 @@ G4LogicalVolume *GeoBCS::createTriangularMaskLV(int maskId){
 
 G4VPhysicalVolume* GeoBCS::Construct(){
   // this is where we put the entire geometry together, the private functions creating the logical volumes are meant to facilitate the code below
-  const double rear_detector_distance = getParameterDouble("rear_detector_distance_m")*Units::m;
   bankShifts = BankCalibration::parseShifts(getParameterString("bank_shifts_mm"));
-  banks = new BcsBanks(rear_detector_distance, 9,
+  banks = new BcsBanks(getParameterDouble("detector_carriage_mm")*Units::mm, 9,
                        BankCalibration::load(getParameterString("bank_calibration")).shifted(getParameterString("bank_shifts_mm")));
   for (const auto& [bankId, shift] : bankShifts)
     printf("GeoBCSBanks: bank %d shifted from its bank_calibration position by (%g, %g, %g) mm\n", bankId,
            shift[0] / Units::mm, shift[1] / Units::mm, shift[2] / Units::mm);
 
   // calculate a value that is big enough to fit your world volume, the "super mother"
-  double big_dimension = 1.1*( 1 *Units::m + rear_detector_distance);
+  double big_dimension = 1.1*( 1 *Units::m + banks->getRearBankFrontFaceCentre()[2]);
 
   //World volume:
   auto world_material = getParameterMaterial("world_material");
@@ -895,7 +891,6 @@ bool GeoBCS::hasBoronMasks(int bankId) {
 bool GeoBCS::validateParameters() {
   // you can apply conditions to control the sanity of the geometry parameters and warn the user of possible mistakes
   // a nice example: Projects/SingleCell/G4GeoSingleCell/libsrc/GeoB10SingleCell.cc
-  double rear_detector_distance = getParameterDouble("rear_detector_distance_m")*Units::m;
   const std::string bankCalibration = getParameterString("bank_calibration");
   try {
     BankCalibration::load(bankCalibration);
@@ -922,19 +917,17 @@ bool GeoBCS::validateParameters() {
     return false;
   }
   if (getParameterDouble("vacuum_tank_wall_mm") > 0) {
-    // the rear end plate behind the rear bank (its back is less than 0.3 m behind the rear detector distance)
-    if (getParameterDouble("vacuum_tank_rear_m")*Units::m < rear_detector_distance + 0.3*Units::m) {
-      printf("ERROR: vacuum_tank_rear_m must be at least 0.3 m behind rear_detector_distance_m\n");
+    // the rear end plate behind the rear bank (its back is less than 0.3 m behind the front face of the rear bank)
+    const double rearBankFront = BcsBanks(getParameterDouble("detector_carriage_mm")*Units::mm, 9,
+                                          BankCalibration::load(bankCalibration)).getRearBankFrontFaceCentre()[2];
+    if (getParameterDouble("vacuum_tank_rear_m")*Units::m < rearBankFront + 0.3*Units::m) {
+      printf("ERROR: vacuum_tank_rear_m must be at least 0.3 m behind the front face of the rear bank (%g m)\n", rearBankFront / Units::m);
       return false;
     }
-    if (getParameterDouble("vacuum_tank_rear_m") + getParameterDouble("vacuum_tank_wall_mm")/1000.0 > 1.1*(1.0 + getParameterDouble("rear_detector_distance_m"))) {
+    if (getParameterDouble("vacuum_tank_rear_m")*Units::m + getParameterDouble("vacuum_tank_wall_mm")*Units::mm > 1.1*(1.0*Units::m + rearBankFront)) {
       printf("ERROR: the vacuum tank does not fit in the world volume\n");
       return false;
     }
-  }
-  if(rear_detector_distance < 5.0 *Units::m) {
-    printf("ERROR: Wrong rear_detector_distance_m value for LOKI! (It should be >=5.0 m)\n");
-      return false;
   }
   return true;
 }

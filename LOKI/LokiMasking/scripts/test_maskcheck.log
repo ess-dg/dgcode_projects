@@ -1,0 +1,3 @@
+OK: clean: exit code 0; total: 0 suspicious groups
+OK: hole: exit code 1; masked hole: 1 pixels, layer 1, straw 4, tubes in layer [2], pixels along the straw 2-2, detector ids [9931]; total: 1 suspicious groups
+OK: split: exit code 1; extra lit area: 9 pixels, layer 0, straw 0, tubes in layer [0, 1, 2], pixels along the straw 1-3, detector ids [12546, 12547, 12548]...; total: 1 suspicious groups

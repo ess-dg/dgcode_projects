@@ -14,8 +14,9 @@ PROD=${1:-/scratch/project_465003341/klauszmi/loki/prod}
 
 for case in fin_A345_4G fin_B349_4G fin_C358_4G fin_D359_4G fin_E360_4G fin_F361_v3 fin_G363_4G; do
     tar xzf "$PROD/${case}_jobs.tar.gz" --wildcards "$case/job*.shist" || exit 1
+    # (these runs were simulated with rear_detector_distance_m=9.985615: the carriage 4999.96 placement is 2 um closer)
     sb_lokioutput_writehdf5 "$case"/job*.shist -o "$case.h5" \
-        --rear-detector-distance 9.985615 \
+        --detector-carriage 4999.96 \
         --bank-calibration 2026-September-SAM-606 \
         --bank-shifts '2:0,0,570;4:0,0,570' \
         --ambe-yield 0.4034 \

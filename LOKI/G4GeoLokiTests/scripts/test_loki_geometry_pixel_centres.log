@@ -13,4 +13,8 @@ loki-geometry CSV: 1792 pixels (2 per straw, centre straw of every tube), banks 
   12544 lines in the pixel file; at the 1792 detector numbers of the CSV within its rounding (0.05 mm): True
 3. Banks 1-8 do not depend on the bank 0 line of the calibration file:
   all 9408 pixels of banks 1-8 identical: True; bank 0 differs (its own placement): True
-checks performed: 11, failures: 0
+4. Bank 0 at the carriage positions 0, 2200 and 5000 mm vs loki-geometry (centre straw of every tube):
+  carriage 0 mm (front face at 4985.657 mm): 448 pixels (every tube of bank 0: True), within 1e-6 mm: True
+  carriage 2200 mm (front face at 7185.655 mm): 448 pixels (every tube of bank 0: True), within 1e-6 mm: True
+  carriage 5000 mm (front face at 9985.653 mm): 448 pixels (every tube of bank 0: True), within 1e-6 mm: True
+checks performed: 14, failures: 0

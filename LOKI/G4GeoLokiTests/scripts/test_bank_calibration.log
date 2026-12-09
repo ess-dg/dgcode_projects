@@ -4,29 +4,33 @@ default bank calibration (geometry parameter and scripts): 2026-September-SAM-60
   bank_calibration='unknown-calibration': BankCalibration: unknown bank calibration 'unknown-calibration' (no data file G4GeoLoki/bank_calibration_unknown-calibration.txt; use 'nominal-geant4-geometry' or the name of a file in G4GeoLoki/data)
   bank_calibration='': BankCalibration: empty calibration name (use 'nominal-geant4-geometry' for the nominal geometry)
   bank_calibration='nominal': BankCalibration: unknown bank calibration 'nominal' (no data file G4GeoLoki/bank_calibration_nominal.txt; use 'nominal-geant4-geometry' or the name of a file in G4GeoLoki/data)
-  no format line            : 3: the first line must be 'loki_bank_calibration <version>'
-  unsupported version       : 3: unsupported format version 2 (supported: 1)
-  bank before name          : 4: the 'name' line must come before the bank lines
-  bank -1                   : 5: invalid bank id -1 (0-8)
-  bank 9                    : 5: invalid bank id 9 (0-8)
-  repeated bank             : 6: bank 3 appears twice
-  11 numbers                : 5: a bank line needs the bank id and 12 finite numbers (F, u, w, n)
-  13 numbers                : 5: unexpected value '5' after the 12 numbers of the bank line
-  not a number              : 5: a bank line needs the bank id and 12 finite numbers (F, u, w, n)
-  nan                       : 5: a bank line needs the bank id and 12 finite numbers (F, u, w, n)
-  not unit                  : 5: u, w and n must be unit vectors
-  not perpendicular         : 5: u, w and n must be perpendicular to each other
-  left-handed               : 5: n must be u x w (right-handed basis), got -(u x w)
-  normal towards the sample : 5: the layer normal n must point away from the sample
-  unknown line              : 5: unknown line 'banks'
-  no name                   : 3: incomplete file (the 'loki_bank_calibration' and 'name' lines are required)
-  no bank line              : 4: no bank line (use 'nominal-geant4-geometry' for the nominal geometry)
-  values in m               : 5: implausible front face centre: 2.942788 mm from the sample (0.5-20 m; the values must be in mm)
-  too far                   : 5: implausible front face centre: 29004.310025 mm from the sample (0.5-20 m; the values must be in mm)
-  extra word, format line   : 3: the first line must be 'loki_bank_calibration <version>'
-  extra word, name line     : 4: invalid or repeated 'name' line ('name <name>')
-  invalid name              : 4: invalid calibration name 'x/y' (letters, digits, '.', '_', '-')
-  reserved name             : 4: the name 'nominal-geant4-geometry' is reserved for the built-in nominal geometry
+  no format line                 : 3: the first line must be 'loki_bank_calibration <version>'
+  format 1                       : 3: unsupported format version 1 (supported: 2)
+  unsupported version            : 3: unsupported format version 3 (supported: 2)
+  no carriage_direction          : 5: the 'carriage_direction' line must come before the bank lines
+  no carriage_direction, no bank : 4: incomplete file (the 'loki_bank_calibration', 'name' and 'carriage_direction' lines are required)
+  carriage_direction late        : 5: the 'carriage_direction' line must come before the bank lines
+  bank before name               : 4: the 'name' line must come before the bank lines
+  bank -1                        : 6: invalid bank id -1 (0-8)
+  bank 9                         : 6: invalid bank id 9 (0-8)
+  repeated bank                  : 7: bank 3 appears twice
+  11 numbers                     : 6: a bank line needs the bank id and 12 finite numbers (F, u, w, n)
+  13 numbers                     : 6: unexpected value '5' after the 12 numbers of the bank line
+  not a number                   : 6: a bank line needs the bank id and 12 finite numbers (F, u, w, n)
+  nan                            : 6: a bank line needs the bank id and 12 finite numbers (F, u, w, n)
+  not unit                       : 6: u, w and n must be unit vectors
+  not perpendicular              : 6: u, w and n must be perpendicular to each other
+  left-handed                    : 6: n must be u x w (right-handed basis), got -(u x w)
+  normal towards the sample      : 6: the layer normal n must point away from the sample
+  unknown line                   : 6: unknown line 'banks'
+  no name                        : 3: incomplete file (the 'loki_bank_calibration', 'name' and 'carriage_direction' lines are required)
+  no bank line                   : 5: no bank line (use 'nominal-geant4-geometry' for the nominal geometry)
+  values in m                    : 6: implausible front face centre: 2.942788 mm from the sample (0.5-20 m; the values must be in mm)
+  too far                        : 6: implausible front face centre: 29004.310025 mm from the sample (0.5-20 m; the values must be in mm)
+  extra word, format line        : 3: the first line must be 'loki_bank_calibration <version>'
+  extra word, name line          : 4: invalid or repeated 'name' line ('name <name>')
+  invalid name                   : 4: invalid calibration name 'x/y' (letters, digits, '.', '_', '-')
+  reserved name                  : 4: the name 'nominal-geant4-geometry' is reserved for the built-in nominal geometry
   geometry {'bank_calibration': 'unknown-calibration'}: rejected (exit code != 0: True): ERROR: Wrong bank_calibration value: BankCalibration: unknown bank calibration 'unknown-calibration' (no data file G4GeoLoki/bank_calibration_unknown-calibration.txt; use 'nominal-geant4-geometry' or the name of a file in G4GeoLoki/data)
 ==========================================================================================
 2. A calibration file made from the nominal geometry reproduces it
@@ -34,22 +38,29 @@ default bank calibration (geometry parameter and scripts): 2026-September-SAM-60
     7 pixels/straw: largest difference from nominal: rotation < 1e-12: True, translation < 1e-9 mm: True, pixel centres < 1e-9 mm: True
   256 pixels/straw: largest difference from nominal: rotation < 1e-12: True, translation < 1e-9 mm: True, pixel centres < 1e-9 mm: True
   512 pixels/straw: largest difference from nominal: rotation < 1e-12: True, translation < 1e-9 mm: True, pixel centres < 1e-9 mm: True
-  rear bank at 4 m (file made at 5 m): bank placements and pixel centres as nominal (< 1e-9 mm): True
-  rear bank at 10 m (file made at 5 m): bank placements and pixel centres as nominal (< 1e-9 mm): True
+  carriage 2000 mm (file made at carriage 0): bank placements and pixel centres as nominal (< 1e-9 mm): True
+  carriage 5000 mm (file made at carriage 0): bank placements and pixel centres as nominal (< 1e-9 mm): True
   built geometry defaults: 21364 volumes, same volumes: True, global positions < 1e-9 mm: True, rotations < 1e-12: True
-  built geometry {'rear_detector_distance_m': 10.0, 'beamstop_id': 3, 'with_rear_calibration_mask': True}: 21377 volumes, same volumes: True, global positions < 1e-9 mm: True, rotations < 1e-12: True
+  built geometry {'detector_carriage_mm': 5000.0, 'beamstop_id': 3, 'with_rear_calibration_mask': True}: 21377 volumes, same volumes: True, global positions < 1e-9 mm: True, rotations < 1e-12: True
   nominal-geant4-geometry: bank 6 box overlaps bank 5 box (inside the nominal notch, smallest margin 0.38 mm), notch nominal: True
   nominal-geant4-geometry: bank 8 box overlaps bank 7 box (inside the nominal notch, smallest margin 0.82 mm), notch nominal: True
 ==========================================================================================
 3. A calibrated rear bank, shifted and rotated
-  rear 5 m: front face centre (3.000, -2.000, 5000.000) mm (z = rear distance), beamstop centre (0.000, 0.000, 4950.015) mm: on the beam axis and 50.000 mm in front of the detector front
-  rear 5 m: no overlaps (dense check): True, bank 0 pixel centres in their straw with their pixel id: True
-  rear 8 m: front face centre (3.000, -2.000, 8000.000) mm (z = rear distance), beamstop centre (0.000, 0.000, 7950.015) mm: on the beam axis and 50.000 mm in front of the detector front
-  rear 8 m: no overlaps (dense check): True, bank 0 pixel centres in their straw with their pixel id: True
+  carriage 0 mm: front face centre (3.000, -2.000, 5025.000) mm (the file + carriage), beamstop centre (2.738, -2.000, 4975.001) mm: moved with the bank (its nominal place in the bank frame, nominal on the beam axis at (0.000, 0.000, 4950.000) mm), 50.000 mm in front of the detector front
+  carriage 0 mm: no overlaps (dense check): True, bank 0 pixel centres in their straw with their pixel id: True
+  carriage 3000 mm: front face centre (3.000, -2.000, 8025.000) mm (the file + carriage), beamstop centre (2.738, -2.000, 7975.001) mm: moved with the bank (its nominal place in the bank frame, nominal on the beam axis at (0.000, 0.000, 7950.000) mm), 50.000 mm in front of the detector front
+  carriage 3000 mm: no overlaps (dense check): True, bank 0 pixel centres in their straw with their pixel id: True
+  carriage direction (-0.001262192, 0, ...), carriage 0 mm: front face centre (3.000, -2.000, 5025.000) mm (x moved -0.000 mm along the rail), banks 1-8 unchanged: True
+  carriage direction (-0.001262192, 0, ...), carriage 5000 mm: front face centre (-3.311, -2.000, 10024.996) mm (x moved -6.311 mm along the rail), banks 1-8 unchanged: True
+  carriage_direction 0.1 0 1: rejected (unit vector)
+  carriage_direction 0 0 -1: rejected (z must be positive)
+  nominal-cad-geometry: rear bank front face centre at x, y (0.0000, 0.0000) mm, z 4999.8 mm + carriage, for the carriage at 0, 2200, 5000 mm (along z only)
+  nominal-geant4-geometry: rear bank front face centre at x, y (0.0000, 0.0000) mm, z 5000 mm + carriage, for the carriage at 0, 2200, 5000 mm (along z only)
 ==========================================================================================
 4. The 2026-September-SAM-606 calibration
 2026-September-SAM-606: file bank_calibration_2026-September-SAM-606.txt, calibrated banks: [0, 1, 2, 3, 4, 5, 6, 7, 8]
-  bank 0: front face centre F (-2.711, 0.540, 5000.000) mm, bank centre moved by (-2.617, 0.672, 0.010) mm, rotated by 0.109 deg from nominal
+2026-September-SAM-606: carriage direction (-0.001261701, 0.000000000, 0.999999204) (the surveyed rail)
+  bank 0: front face centre F (3.597, 0.540, 4985.657) mm, bank centre moved by (3.691, 0.672, -14.333) mm, rotated by 0.109 deg from nominal
   bank 1: front face centre F (-1.653, 496.649, 2909.410) mm, bank centre moved by (-1.755, -0.581, 1.617) mm, rotated by 0.130 deg from nominal
   bank 2: front face centre F (379.498, -1.179, 3360.794) mm, bank centre moved by (-0.254, -1.143, 32.326) mm, rotated by 0.317 deg from nominal
   bank 3: front face centre F (-1.346, -497.478, 2908.796) mm, bank centre moved by (-1.369, -0.329, 0.990) mm, rotated by 0.074 deg from nominal
@@ -59,6 +70,11 @@ default bank calibration (geometry parameter and scripts): 2026-September-SAM-60
   bank 7: front face centre F (-91.967, -622.787, 1171.495) mm, bank centre moved by (8.286, -3.395, -16.932) mm, rotated by 0.430 deg from nominal
   bank 8: front face centre F (-756.958, 45.936, 1560.456) mm, bank centre moved by (-0.688, -4.164, -17.738) mm, rotated by 0.130 deg from nominal
   pixel centres vs loki-geometry (27 pixels of all banks): within 1e-6 mm: True
+2026-September-SAM-606: bank 0 at the carriage zero position F (3.5971, 0.5400, 4985.6572) mm = the 10 m survey (-2.7114, 0.5400, 9985.6533) mm moved back by 5000 mm * the carriage direction
+  carriage 0 (the 5 m position): bank 0 = previous + (0.0000, 0.0000, 0.0000) mm (805 pixels within 1e-9 mm: True), banks 1-8 unchanged: True; front face centre (3.5971, 0.5400, 4985.6572) mm
+  carriage 2200 mm (Rev3): bank 0 = previous + (-2.7757, 0.0000, -0.0018) mm (805 pixels within 1e-9 mm: True), banks 1-8 unchanged: True; front face centre (0.8213, 0.5400, 7185.6555) mm
+  carriage 5000 mm (10 m, the survey): bank 0 = previous + (-6.3085, 0.0000, -0.0040) mm (805 pixels within 1e-9 mm: True), banks 1-8 unchanged: True; front face centre (-2.7114, 0.5400, 9985.6533) mm
+  carriage 5000 mm: bank 0 where the 10 m survey put it ((-2.7114, 0.5400, 9985.6533) mm): True
   8 pixels/straw: 50176 pixel centres -> pixel id round trip OK: True
   256 pixels/straw: 123511 pixel centres -> pixel id round trip OK: True
   BoronMask-triangular-5-SI-7615-691: position in its bank (-154.070, 134.477, 892.500) mm, unchanged from nominal: True
@@ -67,4 +83,13 @@ default bank calibration (geometry parameter and scripts): 2026-September-SAM-60
   BoronMask-triangular-7-SI-7615-694: position in its bank (-154.020, -90.738, 877.500) mm, unchanged from nominal: True
   2026-September-SAM-606: bank 6 box overlaps bank 5 box (inside the nominal notch, smallest margin 2.13 mm), notch nominal: True
   2026-September-SAM-606: bank 8 box overlaps bank 7 box (inside the nominal notch, smallest margin 1.63 mm), notch nominal: True
-checks performed: 94, failures: 0
+==========================================================================================
+5. The beamstop on the detector carriage, and the accepted carriage positions of the pixel tools
+  carriage 2200 mm: beamstop at (0.772, 0.467, 7135.656) mm, moved by carriage * the carriage direction, 50 mm in front of the rear bank along its normal
+  carriage 5000 mm: beamstop at (-2.760, 0.467, 9935.653) mm, moved by carriage * the carriage direction, 50 mm in front of the rear bank along its normal
+  AimHelper with carriage -0.001 mm: rejected: True
+  AimHelper with carriage 5000.11 mm: rejected: True
+  AimHelper with carriage 10000.0 mm: rejected: True
+  AimHelper with carriage nan mm: rejected: True
+  carriage 0, 5000, 5000.092 (a motor readback) and 5000.1 mm: accepted
+checks performed: 121, failures: 0

@@ -13,7 +13,10 @@
 ///
 /// The file is written by the loki-geometry package (loki-calibrate --geant4-calibration-file).
 /// Lines starting with '#' are comments. The first other line is the format line
-/// "loki_bank_calibration 1", then "name <name>", then one line per calibrated bank:
+/// "loki_bank_calibration 2", then "name <name>", then
+///   carriage_direction dx dy dz
+/// the unit vector along which the detector carriage (the rear bank, 0) moves (the rail; 0 0 1 = along
+/// the beam), then one line per calibrated bank:
 ///   bank <id> Fx Fy Fz ux uy uz wx wy wz nx ny nz
 /// in the NeXus / Geant4 frame (x horizontal, positive to the left looking along the beam,
 /// y up, z along the beam, origin at the sample position) in mm:
@@ -24,8 +27,8 @@
 ///   n: u x w, the layer normal, pointing away from the sample.
 /// The file must contain at least one bank line; |F| must be plausible (0.5-20 m, e.g. not in m instead of mm).
 /// All banks (0-8) can be calibrated; banks without a line keep their nominal placement. The rear
-/// bank (0) moves along the beam: its axes and the x and y of F are used, the z of F is replaced by
-/// the rear detector distance (see BcsBanks).
+/// bank (0) is on the detector carriage: F of the file is the bank at the carriage zero position (the 5 m
+/// position), placed (with its axes) at F + detector_carriage * carriage_direction (see BcsBanks).
 ///
 /// Adding a new calibration (e.g. from a new survey), with the loki-geometry package
 /// (https://github.com/MilanKlausz/loki-geometry, see its README "A new survey"):
@@ -74,6 +77,8 @@ public:
   bool isNominal() const;
   bool hasBank(const int bankId) const;
   const Bank& getBank(const int bankId) const;
+  /// The unit vector along which the detector carriage (the rear bank, 0) moves (0, 0, 1: along the beam).
+  const std::array<double,3>& carriageDirection() const { return m_carriageDirection; }
   /// The data file used ("" for the nominal geometry, or a calibration from a text).
   const std::string& fileName() const { return m_fileName; }
   /// The text of the calibration file ("" for the nominal geometry).
@@ -85,6 +90,7 @@ private:
   std::string m_text;
   std::array<bool,9> m_hasBank;
   std::array<Bank,9> m_banks;
+  std::array<double,3> m_carriageDirection = {0.0, 0.0, 1.0};
   static BankCalibration loadFile(const std::string& fileName, const std::string& expectedName);
   /// Parse the text of a calibration file (source: the file name or another label for the error messages).
   static BankCalibration parse(const std::string& text, const std::string& source, const std::string& expectedName);

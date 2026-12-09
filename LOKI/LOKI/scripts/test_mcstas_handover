@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+
+# The checks of a McStas MCPL file against the Geant4 geometry that reads it (LOKI/McStasHandover.py, used by the
+# Launcher; warnings only), for every case: no message for a matching rear bank file with a beamstop, for any rear bank
+# file without a beamstop, for a front/middle file; a warning for each difference of a rear bank file with a beamstop
+# (detector_carriage_mm, beamstop_id, a non-default bank calibration, a shifted bank 0), for a rear bank file of the
+# earlier McStas model (reardet / beamstop), and for the polymer coil sample without aiming at another carriage position
+# (both files; aiming needs both sample_aim_aw and sample_aim_ah), but not with aiming.
+
+import sys
+from LOKI.McStasHandover import mcstas_handover_warnings
+
+failures = []
+
+def params(**values):
+    return lambda name: values.get(name)
+
+GEO = dict(detector_carriage_mm=5000.0, beamstop_id=1, default_bank_calibration=True, bank0_shifted=False)
+MATCH = dict(detector_carriage_mm=5000, beamstop_id=1, sampletype=0, sample_aim_aw=0, sample_aim_ah=0)
+
+cases = [
+    # (description, McStas parameters, output, geometry changes, expected warning texts)
+    ('rear, beamstop, all the same', MATCH, 'rear', {}, []),
+    ('rear, beamstop, other carriage', MATCH, 'rear', dict(detector_carriage_mm=0.0), ['detector_carriage_mm=0.0 (McStas: 5000)']),
+    ('rear, beamstop, Geant4 without beamstop', MATCH, 'rear', dict(beamstop_id=0), ['beamstop_id=0 (McStas: 1)']),
+    ('rear, beamstop, another bank calibration', MATCH, 'rear', dict(default_bank_calibration=False), ['bank_calibration']),
+    ('rear, beamstop, bank 0 shifted', MATCH, 'rear', dict(bank0_shifted=True), ['bank_shifts_mm of bank 0']),
+    ('rear, beamstop, carriage and beamstop differ', MATCH, 'rear', dict(detector_carriage_mm=2200.0, beamstop_id=3),
+     ['detector_carriage_mm=2200.0 (McStas: 5000)', 'beamstop_id=3 (McStas: 1)']),
+    ('rear, no beamstop, any carriage', dict(MATCH, beamstop_id=0), 'rear', dict(detector_carriage_mm=2200.0, beamstop_id=3), []),
+    ('rear, beamstop, no carriage recorded', dict(beamstop_id=2), 'rear', dict(beamstop_id=2), ['detector_carriage_mm=5000.0 (McStas: None)']),
+    ('frontmid, beamstop, other carriage', MATCH, 'frontmid', dict(detector_carriage_mm=0.0), []),
+    ('rear, earlier McStas model', dict(reardet=10.0, beamstop=0), 'rear', {}, ['earlier McStas model (reardet=10.0, beamstop=0)']),
+    ('frontmid, earlier McStas model', dict(reardet=10.0, beamstop=0), 'frontmid', {}, []),
+    ('coil, no aiming, rear, same carriage', dict(MATCH, sampletype=20), 'rear', {}, []),
+    ('coil, no aiming, rear, other carriage', dict(MATCH, sampletype=20, beamstop_id=0), 'rear', dict(detector_carriage_mm=0.0),
+     ['polymer coil sample (sampletype=20, no aiming)']),
+    ('coil, no aiming, frontmid, other carriage', dict(MATCH, sampletype=20), 'frontmid', dict(detector_carriage_mm=2200.0),
+     ['polymer coil sample (sampletype=20, no aiming)']),
+    ('coil, aimed, frontmid, other carriage', dict(MATCH, sampletype=20, sample_aim_aw=0.1, sample_aim_ah=0.1), 'frontmid',
+     dict(detector_carriage_mm=2200.0), []),
+    ('coil, only sample_aim_aw set (not aimed), frontmid, other carriage', dict(MATCH, sampletype=20, sample_aim_aw=1.4),
+     'frontmid', dict(detector_carriage_mm=2200.0), ['polymer coil sample (sampletype=20, no aiming)']),
+    ('water, frontmid, other carriage', dict(MATCH, sampletype=0), 'frontmid', dict(detector_carriage_mm=2200.0), []),
+    ('unknown output, beamstop, other carriage', MATCH, None, dict(detector_carriage_mm=0.0), []),
+]
+for title, mcstas, output, change, expected in cases:
+    warnings = mcstas_handover_warnings(params(**mcstas), output, dict(GEO, **change))
+    ok = (len(warnings) == (1 if expected else 0)) and all(any(e in w for w in warnings) for e in expected)
+    if not ok:
+        failures.append(title)
+        print(f'FAILURE: {title}: expected {expected}')
+    print(f'{title}: ' + ('; '.join(warnings) if warnings else 'no warning'))
+
+print(f'{len(cases)} cases, failures: {len(failures)}')
+sys.exit(1 if failures else 0)

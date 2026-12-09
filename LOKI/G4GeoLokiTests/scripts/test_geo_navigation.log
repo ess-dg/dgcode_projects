@@ -1,5 +1,5 @@
 ====================================================================================================
-Nominal geometry: rear 5 m, 256 pixels/straw
+Nominal geometry: carriage 0 (rear 5 m), 256 pixels/straw
 ====================================================================================================
 (geometry built, 6579 placements passed the overlap check)
 Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall:0 / EmptyTube:-2 / TubeWall-SI-7615-061:0 / EmptyPackBox:-2 / Bank:0 / World:0
@@ -211,7 +211,7 @@ Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall
  1605631    8  127     6   255  bank/tube/straw copyNo:  8  127  6  centre (-1186.8562, 647.6563, 1582.8701)  local (0.000, 0.000, 597.656)  straw axis (0.000000, 1.000000, 0.000000)
 All straws (first/middle/last pixel): 75264 checks done, failures so far: 0
 ====================================================================================================
-Rear 10 m, beamstop 3, rear calibration mask, 512 pixels/straw
+Carriage 5000 mm (rear 10 m), beamstop 3, rear calibration mask, 512 pixels/straw
 ====================================================================================================
 (geometry built, 6592 placements passed the overlap check)
 Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall:0 / EmptyTube:-2 / TubeWall-SI-7615-061:0 / EmptyPackBox:-2 / Bank:0 / World:0
@@ -423,34 +423,34 @@ Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall
  3211263    8  127     6   511  bank/tube/straw copyNo:  8  127  6  centre (-1186.8562, 648.8281, 1582.8701)  local (0.000, 0.000, 598.828)  straw axis (0.000000, 1.000000, 0.000000)
 All straws (first/middle/last pixel): 75264 checks done, failures so far: 0
 ====================================================================================================
-Bank calibration 2026-September-SAM-606: rear 5 m, 256 pixels/straw
+Bank calibration 2026-September-SAM-606: carriage 0 (the 5 m position), 256 pixels/straw
 ====================================================================================================
 (geometry built, 6579 placements passed the overlap check)
 Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall:0 / EmptyTube:-2 / TubeWall-SI-7615-061:0 / EmptyPackBox:-2 / Bank:0 / World:0
  pixelId bank tube straw   pix
-       0    0    0     0     0  bank/tube/straw copyNo:  0    0  0  centre (494.7790, 783.0735, 5018.7404)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-     511    0    0     1   255  bank/tube/straw copyNo:  0    0  1  centre (-501.3232, 788.4038, 5014.8878)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-     639    0    0     2   127  bank/tube/straw copyNo:  0    0  2  centre (-1.3302, 787.6213, 5006.7339)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-     896    0    0     3   128  bank/tube/straw copyNo:  0    0  3  centre (-5.2273, 781.5560, 5011.5658)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-    1024    0    0     4     0  bank/tube/straw copyNo:  0    0  4  centre (494.7815, 775.8611, 5015.9042)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-    1535    0    0     5   255  bank/tube/straw copyNo:  0    0  5  centre (-501.3181, 773.9790, 5009.2154)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-    1663    0    0     6   127  bank/tube/straw copyNo:  0    0  6  centre (-1.3277, 780.4089, 5003.8978)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-    2432    0    1     2   128  bank/tube/straw copyNo:  0    1  2  centre (-5.2155, 759.2185, 5006.7791)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-   50688    0   28     2     0  bank/tube/straw copyNo:  0   28  2  centre (495.3488, -7.2130, 5007.4049)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-   99327    0   55     2   255  bank/tube/straw copyNo:  0   55  2  centre (-500.1795, -774.7441, 5009.4958)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  101503    0   56     4   127  bank/tube/straw copyNo:  0   56  4  centre (-1.2908, 781.8148, 5042.6403)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-  103808    0   57     6   128  bank/tube/straw copyNo:  0   57  6  centre (-5.1920, 758.3244, 5030.1932)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-  152064    0   84     6     0  bank/tube/straw copyNo:  0   84  6  centre (495.3724, -8.1071, 5030.8190)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  200703    0  111     6   255  bank/tube/straw copyNo:  0  111  6  centre (-500.1559, -775.6382, 5032.9099)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  201087    0  112     1   127  bank/tube/straw copyNo:  0  112  1  centre (-1.2814, 801.4079, 5066.8988)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-  203392    0  113     3   128  bank/tube/straw copyNo:  0  113  3  centre (-5.1642, 765.7927, 5064.1077)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-  251648    0  140     3     0  bank/tube/straw copyNo:  0  140  3  centre (495.4001, -0.6388, 5064.7335)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  300287    0  167     3   255  bank/tube/straw copyNo:  0  167  3  centre (-500.1282, -768.1699, 5066.8244)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  302463    0  168     5   127  bank/tube/straw copyNo:  0  168  5  centre (-1.2553, 793.3015, 5087.4767)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-  302976    0  169     0   128  bank/tube/straw copyNo:  0  169  0  centre (-5.1365, 773.2610, 5098.0222)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
-  351232    0  196     0     0  bank/tube/straw copyNo:  0  196  0  centre (495.4278, 6.8295, 5098.6480)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  399871    0  223     0   255  bank/tube/straw copyNo:  0  223  0  centre (-500.1005, -760.7016, 5100.7389)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
-  401407    0  223     6   255  bank/tube/straw copyNo:  0  223  6  centre (-500.1138, -763.0016, 5085.4105)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+       0    0    0     0     0  bank/tube/straw copyNo:  0    0  0  centre (501.0875, 783.0735, 5004.3976)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+     511    0    0     1   255  bank/tube/straw copyNo:  0    0  1  centre (-495.0147, 788.4038, 5000.5450)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+     639    0    0     2   127  bank/tube/straw copyNo:  0    0  2  centre (4.9783, 787.6213, 4992.3912)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+     896    0    0     3   128  bank/tube/straw copyNo:  0    0  3  centre (1.0812, 781.5560, 4997.2230)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+    1024    0    0     4     0  bank/tube/straw copyNo:  0    0  4  centre (501.0900, 775.8611, 5001.5614)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+    1535    0    0     5   255  bank/tube/straw copyNo:  0    0  5  centre (-495.0096, 773.9790, 4994.8726)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+    1663    0    0     6   127  bank/tube/straw copyNo:  0    0  6  centre (4.9808, 780.4089, 4989.5550)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+    2432    0    1     2   128  bank/tube/straw copyNo:  0    1  2  centre (1.0930, 759.2185, 4992.4363)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+   50688    0   28     2     0  bank/tube/straw copyNo:  0   28  2  centre (501.6573, -7.2130, 4993.0622)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+   99327    0   55     2   255  bank/tube/straw copyNo:  0   55  2  centre (-493.8710, -774.7441, 4995.1530)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  101503    0   56     4   127  bank/tube/straw copyNo:  0   56  4  centre (5.0177, 781.8148, 5028.2975)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+  103808    0   57     6   128  bank/tube/straw copyNo:  0   57  6  centre (1.1165, 758.3244, 5015.8505)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+  152064    0   84     6     0  bank/tube/straw copyNo:  0   84  6  centre (501.6809, -8.1071, 5016.4763)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  200703    0  111     6   255  bank/tube/straw copyNo:  0  111  6  centre (-493.8474, -775.6382, 5018.5671)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  201087    0  112     1   127  bank/tube/straw copyNo:  0  112  1  centre (5.0271, 801.4079, 5052.5560)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+  203392    0  113     3   128  bank/tube/straw copyNo:  0  113  3  centre (1.1443, 765.7927, 5049.7650)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+  251648    0  140     3     0  bank/tube/straw copyNo:  0  140  3  centre (501.7086, -0.6388, 5050.3908)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  300287    0  167     3   255  bank/tube/straw copyNo:  0  167  3  centre (-493.8197, -768.1699, 5052.4816)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  302463    0  168     5   127  bank/tube/straw copyNo:  0  168  5  centre (5.0532, 793.3015, 5073.1339)  local (0.000, 0.000, -1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+  302976    0  169     0   128  bank/tube/straw copyNo:  0  169  0  centre (1.1720, 773.2610, 5083.6795)  local (0.000, 0.000, 1.953)  straw axis (-0.999999, -0.000735, 0.000979)
+  351232    0  196     0     0  bank/tube/straw copyNo:  0  196  0  centre (501.7363, 6.8295, 5084.3053)  local (0.000, 0.000, -498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  399871    0  223     0   255  bank/tube/straw copyNo:  0  223  0  centre (-493.7920, -760.7016, 5086.3961)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
+  401407    0  223     6   255  bank/tube/straw copyNo:  0  223  6  centre (-493.8053, -763.0016, 5071.0677)  local (0.000, 0.000, 498.047)  straw axis (-0.999999, -0.000735, 0.000979)
   401408    1    0     0     0  bank/tube/straw copyNo:  1    0  0  centre (496.3108, 709.6798, 2909.5659)  local (0.000, 0.000, 498.047)  straw axis (0.999999, 0.000389, 0.001020)
   401919    1    0     1   255  bank/tube/straw copyNo:  1    0  1  centre (-499.7756, 702.7830, 2904.3442)  local (0.000, 0.000, -498.047)  straw axis (0.999999, 0.000389, 0.001020)
   402047    1    0     2   127  bank/tube/straw copyNo:  1    0  2  centre (0.2319, 703.3646, 2897.1139)  local (0.000, 0.000, 1.953)  straw axis (0.999999, 0.000389, 0.001020)
@@ -635,34 +635,34 @@ Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall
  1605631    8  127     6   255  bank/tube/straw copyNo:  8  127  6  centre (-1188.6776, 642.8508, 1566.1609)  local (0.000, 0.000, 597.656)  straw axis (-0.001708, 0.999998, 0.000854)
 All straws (first/middle/last pixel): 75264 checks done, failures so far: 0
 ====================================================================================================
-Bank calibration 2026-September-SAM-606: rear 8 m, rear calibration mask, 64 pixels/straw
+Bank calibration 2026-September-SAM-606: carriage 3000 mm, rear calibration mask, 64 pixels/straw
 ====================================================================================================
 (geometry built, 6591 placements passed the overlap check)
 Volume chain at pixel 0 (name:copyNo): CountingGas:0 / Converter:100 / StrawWall:0 / EmptyTube:-2 / TubeWall-SI-7615-061:0 / EmptyPackBox:-2 / Bank:0 / World:0
  pixelId bank tube straw   pix
-       0    0    0     0     0  bank/tube/straw copyNo:  0    0  0  centre (488.9196, 783.0692, 8018.7461)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-     127    0    0     1    63  bank/tube/straw copyNo:  0    0  1  centre (-495.4638, 788.4081, 8014.8820)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-     159    0    0     2    31  bank/tube/straw copyNo:  0    0  2  centre (4.5292, 787.6256, 8006.7282)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-     224    0    0     3    32  bank/tube/straw copyNo:  0    0  3  centre (-11.0867, 781.5517, 8011.5715)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-     256    0    0     4     0  bank/tube/straw copyNo:  0    0  4  centre (488.9222, 775.8568, 8015.9099)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-     383    0    0     5    63  bank/tube/straw copyNo:  0    0  5  centre (-495.4588, 773.9833, 8009.2096)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-     415    0    0     6    31  bank/tube/straw copyNo:  0    0  6  centre (4.5317, 780.4132, 8003.8920)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-     608    0    1     2    32  bank/tube/straw copyNo:  0    1  2  centre (-11.0749, 759.2142, 8006.7848)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   12672    0   28     2     0  bank/tube/straw copyNo:  0   28  2  centre (489.4894, -7.2173, 8007.4107)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   24831    0   55     2    63  bank/tube/straw copyNo:  0   55  2  centre (-494.3202, -774.7398, 8009.4900)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   25375    0   56     4    31  bank/tube/straw copyNo:  0   56  4  centre (4.5686, 781.8191, 8042.6345)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   25952    0   57     6    32  bank/tube/straw copyNo:  0   57  6  centre (-11.0513, 758.3201, 8030.1989)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   38016    0   84     6     0  bank/tube/straw copyNo:  0   84  6  centre (489.5130, -8.1114, 8030.8248)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   50175    0  111     6    63  bank/tube/straw copyNo:  0  111  6  centre (-494.2966, -775.6339, 8032.9041)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   50271    0  112     1    31  bank/tube/straw copyNo:  0  112  1  centre (4.5779, 801.4122, 8066.8930)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   50848    0  113     3    32  bank/tube/straw copyNo:  0  113  3  centre (-11.0236, 765.7884, 8064.1134)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   62912    0  140     3     0  bank/tube/straw copyNo:  0  140  3  centre (489.5407, -0.6431, 8064.7393)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   75071    0  167     3    63  bank/tube/straw copyNo:  0  167  3  centre (-494.2689, -768.1656, 8066.8187)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   75615    0  168     5    31  bank/tube/straw copyNo:  0  168  5  centre (4.6040, 793.3058, 8087.4709)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   75744    0  169     0    32  bank/tube/straw copyNo:  0  169  0  centre (-10.9959, 773.2567, 8098.0279)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
-   87808    0  196     0     0  bank/tube/straw copyNo:  0  196  0  centre (489.5684, 6.8252, 8098.6538)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-   99967    0  223     0    63  bank/tube/straw copyNo:  0  223  0  centre (-494.2411, -760.6973, 8100.7332)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
-  100351    0  223     6    63  bank/tube/straw copyNo:  0  223  6  centre (-494.2545, -762.9973, 8085.4048)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+       0    0    0     0     0  bank/tube/straw copyNo:  0    0  0  centre (491.4430, 783.0692, 8004.4010)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+     127    0    0     1    63  bank/tube/straw copyNo:  0    0  1  centre (-492.9404, 788.4081, 8000.5369)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+     159    0    0     2    31  bank/tube/straw copyNo:  0    0  2  centre (7.0526, 787.6256, 7992.3831)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+     224    0    0     3    32  bank/tube/straw copyNo:  0    0  3  centre (-8.5632, 781.5517, 7997.2264)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+     256    0    0     4     0  bank/tube/straw copyNo:  0    0  4  centre (491.4456, 775.8568, 8001.5648)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+     383    0    0     5    63  bank/tube/straw copyNo:  0    0  5  centre (-492.9354, 773.9833, 7994.8645)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+     415    0    0     6    31  bank/tube/straw copyNo:  0    0  6  centre (7.0551, 780.4132, 7989.5469)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+     608    0    1     2    32  bank/tube/straw copyNo:  0    1  2  centre (-8.5515, 759.2142, 7992.4397)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   12672    0   28     2     0  bank/tube/straw copyNo:  0   28  2  centre (492.0128, -7.2173, 7993.0655)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   24831    0   55     2    63  bank/tube/straw copyNo:  0   55  2  centre (-491.7968, -774.7398, 7995.1449)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   25375    0   56     4    31  bank/tube/straw copyNo:  0   56  4  centre (7.0920, 781.8191, 8028.2894)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   25952    0   57     6    32  bank/tube/straw copyNo:  0   57  6  centre (-8.5279, 758.3201, 8015.8538)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   38016    0   84     6     0  bank/tube/straw copyNo:  0   84  6  centre (492.0364, -8.1114, 8016.4796)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   50175    0  111     6    63  bank/tube/straw copyNo:  0  111  6  centre (-491.7732, -775.6339, 8018.5590)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   50271    0  112     1    31  bank/tube/straw copyNo:  0  112  1  centre (7.1013, 801.4122, 8052.5479)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   50848    0  113     3    32  bank/tube/straw copyNo:  0  113  3  centre (-8.5002, 765.7884, 8049.7683)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   62912    0  140     3     0  bank/tube/straw copyNo:  0  140  3  centre (492.0641, -0.6431, 8050.3941)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   75071    0  167     3    63  bank/tube/straw copyNo:  0  167  3  centre (-491.7455, -768.1656, 8052.4735)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   75615    0  168     5    31  bank/tube/straw copyNo:  0  168  5  centre (7.1274, 793.3058, 8073.1258)  local (0.000, 0.000, -7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   75744    0  169     0    32  bank/tube/straw copyNo:  0  169  0  centre (-8.4725, 773.2567, 8083.6828)  local (0.000, 0.000, 7.813)  straw axis (-0.999999, -0.000735, 0.000979)
+   87808    0  196     0     0  bank/tube/straw copyNo:  0  196  0  centre (492.0918, 6.8252, 8084.3086)  local (0.000, 0.000, -492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+   99967    0  223     0    63  bank/tube/straw copyNo:  0  223  0  centre (-491.7177, -760.6973, 8086.3880)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
+  100351    0  223     6    63  bank/tube/straw copyNo:  0  223  6  centre (-491.7311, -762.9973, 8071.0596)  local (0.000, 0.000, 492.188)  straw axis (-0.999999, -0.000735, 0.000979)
   100352    1    0     0     0  bank/tube/straw copyNo:  1    0  0  centre (490.4514, 709.6775, 2909.5599)  local (0.000, 0.000, 492.188)  straw axis (0.999999, 0.000389, 0.001020)
   100479    1    0     1    63  bank/tube/straw copyNo:  1    0  1  centre (-493.9162, 702.7853, 2904.3502)  local (0.000, 0.000, -492.188)  straw axis (0.999999, 0.000389, 0.001020)
   100511    1    0     2    31  bank/tube/straw copyNo:  1    0  2  centre (6.0912, 703.3669, 2897.1199)  local (0.000, 0.000, 7.813)  straw axis (0.999999, 0.000389, 0.001020)

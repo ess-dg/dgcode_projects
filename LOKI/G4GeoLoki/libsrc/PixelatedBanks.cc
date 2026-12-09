@@ -1,4 +1,5 @@
 #include "G4GeoLoki/PixelatedBanks.hh"
+#include "Units/Units.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -7,8 +8,15 @@
 #include <cassert>
 #include <stdexcept>
 
-PixelatedBanks::PixelatedBanks(double rearBankDistance)
-  : BcsBanks(rearBankDistance)
+double PixelatedBanks::checkedDetectorCarriage(double detectorCarriage) {
+  if (!(detectorCarriage >= 0 && detectorCarriage <= maxDetectorCarriageMm * Units::mm))  // (also nan)
+    throw std::invalid_argument("PixelatedBanks: the detector carriage must be 0-5000.1 mm (maxDetectorCarriageMm), not "
+                                + std::to_string(detectorCarriage / Units::mm) + " mm");
+  return detectorCarriage;
+}
+
+PixelatedBanks::PixelatedBanks(double detectorCarriage)
+  : BcsBanks(checkedDetectorCarriage(detectorCarriage))
 {
   setNumberOfPixelsInStraw(defaultNumberOfPixelsInStraw);
 }
@@ -18,23 +26,23 @@ void PixelatedBanks::setNumberOfPixelsInStraw(const int strawPixelNumber) {
     throw std::invalid_argument("PixelatedBanks: the number of pixels per straw must be positive, not " + std::to_string(strawPixelNumber));
   m_numberOfPixelsInStraw.fill(strawPixelNumber);
 }
-PixelatedBanks::PixelatedBanks(double rearBankDistance, int strawPixelNumber)
-  : BcsBanks(rearBankDistance)
+PixelatedBanks::PixelatedBanks(double detectorCarriage, int strawPixelNumber)
+  : BcsBanks(checkedDetectorCarriage(detectorCarriage))
 {
   setNumberOfPixelsInStraw(strawPixelNumber);
 }
-PixelatedBanks::PixelatedBanks(double rearBankDistance, int strawPixelNumber, int numberOfBanks)
-  : BcsBanks(rearBankDistance, numberOfBanks)
+PixelatedBanks::PixelatedBanks(double detectorCarriage, int strawPixelNumber, int numberOfBanks)
+  : BcsBanks(checkedDetectorCarriage(detectorCarriage), numberOfBanks)
 {
   setNumberOfPixelsInStraw(strawPixelNumber);
 }
-PixelatedBanks::PixelatedBanks(double rearBankDistance, int strawPixelNumber, int numberOfBanks, const std::string& bankCalibration)
-  : BcsBanks(rearBankDistance, numberOfBanks, bankCalibration)
+PixelatedBanks::PixelatedBanks(double detectorCarriage, int strawPixelNumber, int numberOfBanks, const std::string& bankCalibration)
+  : BcsBanks(checkedDetectorCarriage(detectorCarriage), numberOfBanks, bankCalibration)
 {
   setNumberOfPixelsInStraw(strawPixelNumber);
 }
-PixelatedBanks::PixelatedBanks(double rearBankDistance, int strawPixelNumber, int numberOfBanks, const BankCalibration& bankCalibration)
-  : BcsBanks(rearBankDistance, numberOfBanks, bankCalibration)
+PixelatedBanks::PixelatedBanks(double detectorCarriage, int strawPixelNumber, int numberOfBanks, const BankCalibration& bankCalibration)
+  : BcsBanks(checkedDetectorCarriage(detectorCarriage), numberOfBanks, bankCalibration)
 {
   setNumberOfPixelsInStraw(strawPixelNumber);
 }

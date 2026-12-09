@@ -21,10 +21,10 @@ int main(int argc, char **argv) {
   auto setup = dr.setup();
   auto &geo = setup->geo();
   auto userData = setup->userData();
-  const double rear = geo.getParameterDouble("rear_detector_distance_m") * Units::m;
+  const double carriage = geo.getParameterDouble("detector_carriage_mm") * Units::mm;
   const int n = std::stoi(userData["analysis_straw_pixel_number"]);
   const std::string bankCalibration = geo.hasParameterString("bank_calibration") ? geo.getParameterString("bank_calibration") : BankCalibration::nominalName;
-  PixelatedBanks banks(rear, n, 9, bankCalibration);
+  PixelatedBanks banks(carriage, n, 9, bankCalibration);
 
   GriffAnaUtils::TrackIterator geantinos(&dr);
   geantinos.addFilter(new GriffAnaUtils::TrackFilter_Primary());

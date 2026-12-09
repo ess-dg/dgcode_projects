@@ -3,11 +3,15 @@
 # The Geant4 pixel centres of the 2026-September-SAM-606 bank calibration (all 9 banks surveyed) against the
 # pixel centres of loki-geometry (https://github.com/MilanKlausz/loki-geometry), which made the calibration file
 # from the survey: data/loki_geometry_SAM-606_pixel_centres.csv (written by loki-geometry, see its header: 2
-# pixels per straw, the centre straw of every tube, the rear bank front face at 5 m).
+# pixels per straw, the centre straw of every tube, the detector carriage at 0: the rear bank at its 5 m position).
 #  1. Full precision: AimHelper pixel centres (the placement of the geometry) within 1e-6 mm of the CSV.
 #  2. The Geant4 pixel file (sb_g4geoloki_writepixelfile, detector numbers, 4 decimals in m) within its rounding.
 #  3. The bank 0 line of the calibration file changes only bank 0: banks 1-8 are identical to those of the same
 #     file without its bank 0 line (bank 0 nominal).
+#  4. The rear bank on the surveyed rail: data/loki_geometry_SAM-606_bank0_rail.csv (loki-geometry, bank 0 with 2
+#     pixels per straw, the centre straw of every tube) at the carriage positions 0 (the 5 m position), 2200 (7.2 m)
+#     and 5000 mm (10 m, where the rear bank was surveyed): AimHelper with the detector carriage at those positions,
+#     within 1e-6 mm (the straws within the tubes: 1. above).
 
 import os
 import subprocess
@@ -19,11 +23,11 @@ from Core import FindData
 
 chk = Checker()
 SAM606 = '2026-September-SAM-606'
-N, REAR = 2, 5000.0
+N, CARRIAGE = 2, 0.0  # the detector carriage: the rear bank at its zero position (the 5 m position)
 
 rows = np.loadtxt(FindData('G4GeoLokiTests', 'loki_geometry_SAM-606_pixel_centres.csv'), delimiter=',', comments='#')
 detector_numbers, expected = rows[:, 0].astype(int), rows[:, 1:]
-aim = LokiAim.AimHelper(REAR, N, 9, SAM606)
+aim = LokiAim.AimHelper(CARRIAGE, N, 9, SAM606)
 banks = np.array([aim.getBankId(int(d) - 1) for d in detector_numbers])
 print(f'loki-geometry CSV: {len(rows)} pixels ({N} per straw, centre straw of every tube), banks {sorted(set(int(b) for b in banks))}')
 
@@ -35,7 +39,7 @@ for b in range(9):
     print(f'  bank {b}: {np.sum(banks == b)} pixels, within 1e-6 mm: {worst < 1e-6}')
 
 print('2. The Geant4 pixel file (sb_g4geoloki_writepixelfile) vs the CSV:')
-subprocess.run(['sb_g4geoloki_writepixelfile', '-f', 'geant4_pixels', '-n', str(N), '-rear', str(REAR / 1000),
+subprocess.run(['sb_g4geoloki_writepixelfile', '-f', 'geant4_pixels', '-n', str(N), '-c', str(CARRIAGE),
                 '--bankCalibration', SAM606], stdout=subprocess.DEVNULL, check=True)
 pixel_file = np.loadtxt('geant4_pixels.txt', delimiter=',')
 by_number = {int(r[0]): r[1:] * 1000.0 for r in pixel_file}  # [m] -> [mm]
@@ -45,17 +49,31 @@ print(f'  {len(pixel_file)} lines in the pixel file; at the {len(rows)} detector
       f'(0.05 mm): {worst <= 0.05 + 1e-9}')
 
 print('3. Banks 1-8 do not depend on the bank 0 line of the calibration file:')
-with open(TU.PixelCalc(REAR, N, 9, SAM606).getBankCalibrationFile()) as f:
+with open(TU.PixelCalc(CARRIAGE, N, 9, SAM606).getBankCalibrationFile()) as f:
     text = f.read()
 without_bank_0 = os.path.abspath('without_bank_0.txt')
 with open(without_bank_0, 'w') as f:
     f.write(''.join(line for line in text.splitlines(True) if not line.startswith('bank 0 '))
             .replace(f'name {SAM606}', 'name without-bank-0'))
-other = LokiAim.AimHelper(REAR, N, 9, without_bank_0)
+other = LokiAim.AimHelper(CARRIAGE, N, 9, without_bank_0)
 first, total = aim.getBankPixelOffset(1), aim.getTotalNumberOfPixels()
 same = all(aim.getPixelCentreCoordinates(p) == other.getPixelCentreCoordinates(p) for p in range(first, total))
 moved = any(aim.getPixelCentreCoordinates(p) != other.getPixelCentreCoordinates(p) for p in range(0, first))
 chk.check(same and moved, f'banks 1-8 identical: {same}, bank 0 changed: {moved}')
 print(f'  all {total - first} pixels of banks 1-8 identical: {same}; bank 0 differs (its own placement): {moved}')
+
+print('4. Bank 0 at the carriage positions 0, 2200 and 5000 mm vs loki-geometry (centre straw of every tube):')
+rail = np.loadtxt(FindData('G4GeoLokiTests', 'loki_geometry_SAM-606_bank0_rail.csv'), delimiter=',', comments='#')
+for carriage in sorted(set(rail[:, 0])):
+    rows_c = rail[rail[:, 0] == carriage]
+    aim_c = LokiAim.AimHelper(carriage, N, 9, SAM606)
+    numbers = rows_c[:, 1].astype(int)
+    geant4_c = np.array([aim_c.getPixelCentreCoordinates(int(d) - 1) for d in numbers])
+    worst = np.abs(geant4_c - rows_c[:, 2:]).max()
+    tubes = aim_c.getBankPixelOffset(1) // (7 * N)  # the tubes of bank 0
+    complete = len(set(numbers)) == tubes * N and numbers.max() <= aim_c.getBankPixelOffset(1)
+    chk.check(worst < 1e-6 and complete, f'carriage {carriage:.0f} mm: {worst:.2e} mm from loki-geometry (every tube: {complete})')
+    print(f'  carriage {carriage:.0f} mm (front face at {aim_c.getRearBankFrontFaceCentre()[2]:.3f} mm): {len(rows_c)} pixels (every tube of bank 0: {complete}), '
+          f'within 1e-6 mm: {worst < 1e-6}')
 
 chk.finish()

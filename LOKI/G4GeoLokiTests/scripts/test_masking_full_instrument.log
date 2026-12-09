@@ -1,4 +1,4 @@
-25088 pixels aimed at (4 per straw), rear bank at 5 m
+25088 pixels aimed at (4 per straw), detector carriage 0 (rear bank at 5 m)
 counter all_geantino: 25088
 counter geantino_in_mask: 3992
 counter aimed_straw_reached_unabsorbed: 16705
@@ -15,13 +15,13 @@ bank 7: 2240 pixels, 176 masked (7.9 %), detector numbers 19265..21504, file sha
 bank 8: 3584 pixels, 1289 masked (36.0 %), detector numbers 21505..25088, file sha256 689dc19917eca36b
 ==========================================================================================
 bank_calibration=2026-September-SAM-606
-25088 pixels aimed at (4 per straw), rear bank at 5 m
+25088 pixels aimed at (4 per straw), detector carriage 0 (rear bank at 5 m)
 counter all_geantino: 25088
-counter geantino_in_mask: 4012
-counter aimed_straw_reached_unabsorbed: 16702
-counter aimed_straw_absorbed_or_missed: 8386
+counter geantino_in_mask: 4018
+counter aimed_straw_reached_unabsorbed: 16698
+counter aimed_straw_absorbed_or_missed: 8390
 counter aimed_straw_entered_in_other_pixel: 0
-bank 0: 6272 pixels, 4798 masked (76.5 %), detector numbers 1..6272, file sha256 15c48b2fc3e8d827
+bank 0: 6272 pixels, 4802 masked (76.6 %), detector numbers 1..6272, file sha256 ec5a9c7a0bf2af8b
 bank 1: 1792 pixels, 172 masked (9.6 %), detector numbers 6273..8064, file sha256 1f77da715e3612e3
 bank 2: 1344 pixels, 140 masked (10.4 %), detector numbers 8065..9408, file sha256 737a11286926a6b6
 bank 3: 1792 pixels, 164 masked (9.2 %), detector numbers 9409..11200, file sha256 041f866fe5fd1998
@@ -31,7 +31,7 @@ bank 6: 3584 pixels, 1434 masked (40.0 %), detector numbers 15681..19264, file s
 bank 7: 2240 pixels, 172 masked (7.7 %), detector numbers 19265..21504, file sha256 ff9fa1f3903df783
 bank 8: 3584 pixels, 1250 masked (34.9 %), detector numbers 21505..25088, file sha256 ddd135c665925f39
 Masked pixels with the SAM-606 calibration compared with the nominal geometry:
-  bank 0: 2 more masked, 0 no longer masked
+  bank 0: 6 more masked, 0 no longer masked
   bank 1: 8 more masked, 0 no longer masked
   bank 2: 4 more masked, 0 no longer masked
   bank 3: 0 more masked, 0 no longer masked

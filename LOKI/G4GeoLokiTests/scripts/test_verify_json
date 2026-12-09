@@ -4,9 +4,12 @@
 # the instrument tree layout): data/loki_pixels_SAM-606_1px_banks_0_2_4.json (banks 0, 2 and 4 of the
 # 2026-September-SAM-606 bank calibration, 1 pixel per straw) and variants of it made here. Each case checks the exit
 # code (0: all compared banks agree) and the verdict per bank:
-#  * the calibration recorded in the file (2026-September-SAM-606): banks 2 and 4 agree; bank 0 (surveyed, front face
-#    at 4.98565 m at its carriage zero position) is 14 mm off with the default rear detector distance of 5 m, and
-#    agrees with -rear 4.98565327;
+#  * the calibration recorded in the file (2026-September-SAM-606): all banks agree (the Geant4 geometry with the
+#    detector carriage of the file, 0);
+#  * the carriage at 5000 mm (the 10 m position) in the file: bank 0 agrees with Geant4 at that carriage (the JSON
+#    chain detector_carriage_zero + value * vector, along the surveyed rail; also with -t 0.01 mm), and does not with
+#    the carriage vector replaced by [0, 0, 1] (6.3 mm in x; the vector itself is also checked, so at carriage 0 too);
+#    --detectorCarriage 5000 gives the same for the file at 0;
 #  * --bankCalibration nominal-geant4-geometry: the surveyed banks are off (2 and 4 by tens of mm, 0 by mm);
 #  * a file without "info" (like the instrument file loki.json): compared with the nominal Geant4 geometry, with the
 #    pixel number per straw taken from the file;
@@ -22,7 +25,6 @@ from G4GeoLokiTests.testhelpers import Checker
 from Core import FindData
 
 chk = Checker()
-REAR0 = '4.98565327'  # [m] the front face of the surveyed rear bank in the file (loki-info -b 0)
 DATA = FindData('G4GeoLokiTests', 'loki_pixels_SAM-606_1px_banks_0_2_4.json')
 original = json.load(open(DATA))
 
@@ -61,19 +63,43 @@ def verify(title, args, expected_code, expected_banks=None, expected_text=None):
     return result.stdout
 
 pixels = write('pixels.json', original)
-verify('recorded calibration (SAM-606), rear 5 m', ['--json', pixels], 1, {0: False, 2: True, 4: True})
-verify(f'recorded calibration (SAM-606), -rear {REAR0}', ['--json', pixels, '-rear', REAR0], 0, {0: True, 2: True, 4: True})
-verify('--bankCalibration nominal-geant4-geometry', ['--json', pixels, '--bankCalibration', 'nominal-geant4-geometry',
-                                                     '-rear', REAR0], 1, {0: False, 2: False, 4: False})
+verify('recorded calibration (SAM-606), the carriage of the file (0)', ['--json', pixels], 0, {0: True, 2: True, 4: True},
+       'detector carriage 0 mm (the carriage value of the file)')
+verify('--bankCalibration nominal-geant4-geometry', ['--json', pixels, '--bankCalibration', 'nominal-geant4-geometry'],
+       1, {0: False, 2: False, 4: False})
+
+# the rear bank on the carriage at 5000 mm (the 10 m position, where it was surveyed): the JSON chain
+# detector_carriage_zero + value * vector (the surveyed rail) against Geant4 at that carriage
+at_10m = copy.deepcopy(original)
+carriage_value = node(at_10m, '/entry/instrument/detector_carriage/value')
+next(c for c in carriage_value['children'] if c.get('config', {}).get('name') == 'value')['config']['values'] = 5000.0
+verify('carriage 5000 mm (10 m) in the file', ['--json', write('at_10m.json', at_10m)], 0, {0: True, 2: True, 4: True},
+       'detector carriage 5000 mm (the carriage value of the file)')
+verify('carriage 5000 mm (10 m) in the file, -t 0.01 mm', ['--json', write('at_10m.json', at_10m), '-t', '0.00001'],
+       0, {0: True, 2: True, 4: True})
+verify('--detectorCarriage 5000 (file at 0)', ['--json', pixels, '--detectorCarriage', '5000', '-t', '0.00001'],
+       0, {0: True, 2: True, 4: True}, 'detector carriage 5000 mm (--detectorCarriage, also for the file)')
+# the same with the carriage moving along z (the vector of the previous files): bank 0 is 6.3 mm off in x at 10 m
+along_z = copy.deepcopy(at_10m)
+vector = next(a for a in node(along_z, '/entry/instrument/detector_carriage/value')['attributes'] if a['name'] == 'vector')
+chk.check(abs(vector['values'][0] + 0.00126170) < 1e-8, f'the carriage vector of the file is not the surveyed rail: {vector}')
+vector['values'] = [0.0, 0.0, 1.0]
+verify('carriage 5000 mm, vector [0, 0, 1] (not the rail)', ['--json', write('along_z.json', along_z)],
+       1, {0: False, 2: True, 4: True}, 'is NOT the carriage direction of bank_calibration=2026-September-SAM-606')
+# also at carriage 0, where the positions agree: the vector alone
+along_z_0 = copy.deepcopy(original)
+next(a for a in node(along_z_0, '/entry/instrument/detector_carriage/value')['attributes'] if a['name'] == 'vector')['values'] = [0.0, 0.0, 1.0]
+verify('carriage 0, vector [0, 0, 1] (not the rail)', ['--json', write('along_z_0.json', along_z_0)],
+       1, {0: True, 2: True, 4: True}, 'is NOT the carriage direction of bank_calibration=2026-September-SAM-606')
 
 no_info = copy.deepcopy(original)
 del no_info['info']
 verify('no info (like loki.json): nominal Geant4 geometry, 1 pixel per straw from the file',
-       ['--json', write('no_info.json', no_info), '-rear', REAR0], 1, {0: False, 2: False, 4: False},
-       f'bank_calibration=nominal-geant4-geometry, rear detector distance {REAR0} m, 1 pixels per straw')
+       ['--json', write('no_info.json', no_info)], 1, {0: False, 2: False, 4: False},
+       'bank_calibration=nominal-geant4-geometry, detector carriage 0 mm (the carriage value of the file), 1 pixels per straw')
 
-subprocess.run(['sb_g4geoloki_writepixelfile', '-f', 'g4', '-n', '1', '-rear', REAR0], stdout=subprocess.DEVNULL, check=True)
-verify(f'--geant4 (writePixelFile, SAM-606, {REAR0} m)', ['--json', pixels, '--geant4', 'g4.txt'], 0,
+subprocess.run(['sb_g4geoloki_writepixelfile', '-f', 'g4', '-n', '1', '-c', '0'], stdout=subprocess.DEVNULL, check=True)
+verify('--geant4 (writePixelFile, SAM-606, carriage 0)', ['--json', pixels, '--geant4', 'g4.txt'], 0,
        {0: True, 2: True, 4: True}, 'Geant4 pixel positions: from the file g4.txt')
 verify('--geant4 with -t 0.00001 (the file has 4 decimals in m)', ['--json', pixels, '--geant4', 'g4.txt', '-t', '0.00001'],
        1, {0: False, 2: False, 4: False})
@@ -81,7 +107,7 @@ verify('--geant4 with -t 0.00001 (the file has 4 decimals in m)', ['--json', pix
 cad = copy.deepcopy(original)
 cad['info']['calibration'] = 'nominal-cad-geometry'
 verify('recorded nominal-cad-geometry: banks 0, 2 and 4 are the surveyed ones (differ)',
-       ['--json', write('cad.json', cad), '-rear', REAR0], 1, {0: False, 2: False, 4: False}, 'bank_calibration=nominal-cad-geometry')
+       ['--json', write('cad.json', cad)], 1, {0: False, 2: False, 4: False}, 'bank_calibration=nominal-cad-geometry')
 
 verify('wrong -s 2', ['--json', pixels, '-s', '2'], 1, {0: False, 2: False, 4: False}, "Pixel ids don't agree")
 
@@ -89,7 +115,7 @@ shifted = copy.deepcopy(original)
 vertices = node(shifted, '/entry/instrument/loki_detector_2/pixel_shape/vertices')['config']['values']
 for vertex in vertices:  # the shape starts at the offset point (as loki.json)
     vertex[1] += 0.25  # the vertices are along the tubes = y in the vertical bank 2; 0.25 m = half the pixel
-verify('pixel shape not centred on the offsets', ['--json', write('shifted.json', shifted), '-rear', REAR0], 0,
+verify('pixel shape not centred on the offsets', ['--json', write('shifted.json', shifted)], 0,
        {0: True, 2: True, 4: True}, 'NOTE: the pixel shape is not centred on the pixel offsets')
 
 rotation = copy.deepcopy(original)

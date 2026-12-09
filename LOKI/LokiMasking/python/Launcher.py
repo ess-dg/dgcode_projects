@@ -26,7 +26,7 @@ def launch(geo):
     #generator:
     from LokiMasking.MaskingSourceGen import MaskingSourceGen as Gen
     gen = Gen()
-    gen.exposeParameter("rear_detector_distance_m",geo,"geo_rear_detector_distance_m")
+    gen.exposeParameter("detector_carriage_mm",geo,"geo_detector_carriage_mm")
     gen.gen_x_offset_meters = launcher.getParameterDouble('gen_x_offset_meters')
     gen.gen_y_offset_meters = launcher.getParameterDouble('gen_y_offset_meters')
     gen.aiming_bank_id = launcher.getParameterInt('aiming_bank_id')
@@ -41,7 +41,7 @@ def launch(geo):
 
     def addUserData():
       launcher.setUserData("analysis_straw_pixel_number", str(launcher.getParameterInt('analysis_straw_pixel_number')))
-      launcher.setUserData("rear_detector_distance_m", str(launcher.getGeo().getParameterDouble("rear_detector_distance_m")))
+      launcher.setUserData("detector_carriage_mm", repr(launcher.getGeo().getParameterDouble("detector_carriage_mm")))
       launcher.setUserData("aiming_bank_id", str(launcher.getParameterInt('aiming_bank_id')))
       launcher.setUserData("masking_rule", launcher.getParameterString('masking_rule'))
       launcher.setUserData("aiming_straw_pixel_number", str(gen.aiming_straw_pixel_number))

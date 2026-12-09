@@ -5,7 +5,8 @@
 # events of the banks and monitors (pixel ids, times, pulses, event_index, dtypes), the template content (NXlogs reduced
 # to one entry, the carriage, the source, sample and monitor positions, NXuser dropped, all event data replaced), the
 # provenance, the counting modes and seeds, the errors, a file without a template, a file with monitors only, the
-# options --pixel-positions and --carriage, and the geometry check (sb_lokioutput_nexusgeometry: the straw order).
+# option --pixel-positions, the detector carriage of the simulation in the file, and the geometry check
+# (sb_lokioutput_nexusgeometry: the straw order).
 # No Geant4 run, no esssans (the end-to-end check with esssans is outside dgcode). Only OK/FAILED lines in the log.
 
 python3 - <<'EOF'
@@ -33,7 +34,7 @@ def events(f, path):
     g = f[path]
     return {k: g[k][()] for k in ('event_id', 'event_time_offset', 'event_time_zero', 'event_index')}
 
-geometry = NG.given_geometry(9.985615, '2026-September-SAM-606', 512)
+geometry = NG.given_geometry(4999.96, '2026-September-SAM-606', 512)  # the detector carriage of the October test
 positions, helper = NG.simulated_pixel_positions(geometry)
 U.write_template('template.hdf', helper, 512, positions)
 rng = np.random.default_rng(2026)
@@ -102,7 +103,8 @@ with h5py.File('unit.hdf') as f, h5py.File('template.hdf') as t:
     log = f['entry/instrument/detector_carriage/value']
     check(log['value'][()].tolist() == [4999.96] and log['time'][()].tolist() == [start] and log['alarm_time'].shape == (0,)
           and log['alarm_severity'].shape == (0,) and log['cue_index'].shape == (0,) and log['average_value'][()] == 4999.96,
-          'NXlog with several entries: the value at the template start, one entry at the run start, extra series emptied')
+          'detector carriage NXlog: the simulated carriage (as the value at the template start here), one entry at the run '
+          'start, extra series emptied')
     motion = f['entry/instrument/detector_carriage/transformations/motion']
     check(motion['value'][()].tolist() == [4999.96], 'empty NXlog of a transformation: the positioner value')
     check(np.allclose(NG.component_position(f, '/entry/instrument/source'), [0, 0, -23.531])
@@ -192,13 +194,67 @@ with h5py.File('simpos.hdf') as f:
         ok &= np.abs(p - positions[offsets[b]:offsets[b] + ids_b.size]).max() < 1e-5
     check(ok and 'pixels per straw' in r.stdout and ' 0.00 ' in r.stdout,
           '--pixel-positions simulation: the pixel offsets give the simulated pixel centres')
-r = writenexus('det_unit.mcpl', '--template', 'template.hdf', '-o', 'car.hdf', '--counting', 'unit', '--carriage', '4985.81')
+# a simulation at another detector carriage: the file gets that carriage, and bank 0 its simulated positions (along the
+# surveyed rail: the template's carriage vector), the other banks are unchanged
+geometry2 = NG.given_geometry(2200.0, '2026-September-SAM-606', 512)
+positions2, _ = NG.simulated_pixel_positions(geometry2)
+U.write_detection_file('det_2200.mcpl', pid, tms, np.full(pid.size, 0.5), U.detection_user_data(geometry2))
+r = writenexus('det_2200.mcpl', '--template', 'template.hdf', '-o', 'car.hdf', '--counting', 'unit')
 with h5py.File('car.hdf') as f:
     _, p = NG.pixel_positions(f, '/entry/instrument/loki_detector_0')
     _, p1 = NG.pixel_positions(f, '/entry/instrument/loki_detector_1')
-    check(r.returncode == 0 and np.allclose(p[:, 2] - positions[:offsets[1], 2], -0.01415, atol=1e-6)
+    check(r.returncode == 0 and np.abs(p - positions2[:offsets[1]]).max() < 1e-5
+          and np.abs(p - positions[:offsets[1]]).max() > 1.0
           and np.abs(p1 - positions[offsets[1]:offsets[2]]).max() < 1e-5
-          and f['entry/simulation/detector_carriage_mm'][()] == 4985.81,
-          '--carriage: bank 0 moved by the difference, the other banks not')
+          and f['entry/simulation/detector_carriage_mm'][()] == 2200.0
+          and f['entry/instrument/detector_carriage/value/value'][()].tolist() == [2200.0],
+          'the simulated carriage (2200 mm): bank 0 at its simulated positions, the other banks not moved')
+# a template whose carriage moves along the beam (the ESS template of 2026: vector (0, 0, 1)), a simulation with the SAM-606
+# rail: a WARNING naming both directions (the rail: loki-geometry 0.5.0 SAM606_CARRIAGE_DIRECTION, hard-coded here), the
+# template's vector kept (its carriage zero position belongs to it)
+RAIL = np.array([-0.001261700689181399, 0.0, 0.9999992040553687])  # loki-geometry 0.5.0 (hard-coded)
+U.write_template('template_z.hdf', helper, 512, positions, carriage_vector=(0.0, 0.0, 1.0))
+geometry3 = NG.given_geometry(5000.0, '2026-September-SAM-606', 512)
+U.write_detection_file('det_5000.mcpl', pid, tms, np.full(pid.size, 0.5), U.detection_user_data(geometry3))
+r = writenexus('det_5000.mcpl', '--template', 'template_z.hdf', '-o', 'car_z.hdf', '--counting', 'unit')
+warning = [l for l in r.stdout.splitlines() if 'WARNING' in l and 'carriage vector of the template' in l]
+named = (warning and '0, 0, 1' in warning[0]
+         and all(f'{v:.10g}' in warning[0] for v in RAIL))  # the rail of loki-geometry, as printed by the writer
+with h5py.File('car_z.hdf') as f:
+    vector = np.asarray(f['entry/instrument/detector_carriage/transformations/motion'].attrs['vector'], np.float64)
+check(r.returncode == 0 and named and np.array_equal(vector, [0.0, 0.0, 1.0]),
+      f'template with the carriage along the beam: warning {warning}, vector of the file {vector}')
+print(f'template with the carriage along the beam, simulation with the SAM-606 rail: warning naming both directions: '
+      f'{bool(named)}; the vector of the template kept: {np.array_equal(vector, [0.0, 0.0, 1.0])}')
+# NeXus offsets of a transformation (offset + value * vector): with offset_units the bank moves by the offset, without
+# them the chain is rejected (no guessing of the unit)
+with h5py.File('car.hdf') as f:
+    _, before = NG.pixel_positions(f, '/entry/instrument/loki_detector_1')
+    own = f['/entry/instrument/loki_detector_1/depends_on'][()]
+    own = own.decode() if isinstance(own, bytes) else str(own)
+import shutil
+shutil.copy('car.hdf', 'offset.hdf')
+with h5py.File('offset.hdf', 'r+') as f:
+    t = f[own]
+    t.attrs['offset'] = np.array([2.0, -3.0, 5.0])
+    t.attrs['offset_units'] = 'mm'
+    _, after = NG.pixel_positions(f, '/entry/instrument/loki_detector_1')
+    moved = 1000.0 * (after - before).mean(axis=0)
+    t.attrs['offset_units'] = 'furlong'
+    try:
+        NG.pixel_positions(f, '/entry/instrument/loki_detector_1')
+        unknown_rejected = False
+    except NG.ChainError as error:
+        unknown_rejected = 'unknown offset_units "furlong"' in str(error)
+    del t.attrs['offset_units']
+    try:
+        NG.pixel_positions(f, '/entry/instrument/loki_detector_1')
+        rejected = False
+    except NG.ChainError as error:
+        rejected = 'offset without offset_units' in str(error)
+check(unknown_rejected, 'offset with an unknown offset_units: rejected')
+check(np.abs(moved - [2.0, -3.0, 5.0]).max() < 1e-6 and rejected,
+      f'offset: bank 1 moved by ({", ".join(f"{v:.3f}" for v in moved)}) mm (expected 2, -3, 5); without offset_units rejected: {rejected}')
+print(f'an offset (2, -3, 5) mm on the translation of bank 1 moves it by that much; without offset_units: rejected: {rejected}')
 sys.exit(1 if failed else 0)
 EOF

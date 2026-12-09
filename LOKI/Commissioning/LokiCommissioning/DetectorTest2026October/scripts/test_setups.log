@@ -10,7 +10,7 @@ H: runs 365: source back in front of the rear bank (as in setup E)
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -31,7 +31,7 @@ z_meters=1.70
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -52,7 +52,7 @@ z_meters=1.70
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -73,7 +73,7 @@ z_meters=1.30
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -94,7 +94,7 @@ z_meters=3.20
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -115,7 +115,7 @@ z_meters=9.7654
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -136,7 +136,7 @@ z_meters=4.07
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -157,7 +157,7 @@ z_meters=1.74
 event_gen=ambe
 spectrum_file=ambe_hdpe_d26cm_h26cm_spectrum.txt
 max_energy_eV=1e9
-rear_detector_distance_m=9.985615
+detector_carriage_mm=4999.96
 bank_calibration=2026-September-SAM-606
 bank_shifts_mm=2:0,0,570;4:0,0,570
 boron_mask_banks=all
@@ -196,5 +196,5 @@ AmBeSourceGen: ambe_hdpe_d26cm_h26cm_spectrum.txt: 0.4034 neutrons per source ne
   overlap checks: 6580, not OK: 0
 GriffDataReader opened file simE.griff
   OK: setup E and the bank shifts in the GRIFF metadata
-  BankCalibration: the z of the rear bank (0) is rear_detector_distance_m, not a shift: '0:0,0,5'
+  BankCalibration: the rear bank (0) moves with detector_carriage_mm (along the carriage direction), not with a shift along z: '0:0,0,5'
   OK: bank_shifts_mm of bank 0

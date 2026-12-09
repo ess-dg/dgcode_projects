@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+# maskCheck (the smoothness check of a mask file) on small mask files made here (4 pixels per straw): a clean mask
+# (pixel 0 of every straw masked: shadows reaching the straw ends) passes; a masked hole inside the lit area and a
+# masked tube splitting the lit area of a layer and straw position are reported (exit code 1, the right groups).
+
+python3 - <<'EOF'
+import subprocess
+import sys
+import G4GeoLoki.LokiAimHelper as LokiAim
+
+NPX, LAYERS, STRAWS = 4, 4, 7
+helper = LokiAim.AimHelper(0.0, NPX, 9)
+
+def detid(bank, layer, tube, straw, pixel):
+    ntube = helper.getNumberOfPixels(bank) // (STRAWS * NPX) // LAYERS
+    return helper.getBankPixelOffset(bank) + ((layer * ntube + tube) * STRAWS + straw) * NPX + pixel + 1
+
+def write(name, ids):
+    with open(name, 'w') as f:
+        f.write('<?xml version="1.0"?>\n<detector-masking>\n\t<group>\n\t\t<detids> ')
+        f.write(','.join(str(i) for i in sorted(ids)))
+        f.write(' </detids>\n\t</group>\n</detector-masking>')
+
+clean = {i + 1 for i in range(0, helper.getTotalNumberOfPixels(), NPX)}  # pixel 0 of every straw
+cases = {'clean': (clean, 0, []),
+         'hole': (clean | {detid(3, 1, 2, 4, 2)}, 1, ['bank 3: ', '1 suspicious groups', 'masked hole: 1 pixels, layer 1, straw 4']),
+         'split': (clean | {detid(5, 0, 3, 0, p) for p in range(NPX)}, 1,
+                   ['bank 5: ', '1 suspicious groups', 'extra lit area', 'layer 0, straw 0'])}
+failed = False
+for name, (ids, code, expected) in cases.items():
+    write(f'{name}.xml', ids)
+    r = subprocess.run(['sb_lokimasking_maskcheck', f'{name}.xml', '-p', str(NPX)], capture_output=True, text=True)
+    reported = [line.strip() for line in r.stdout.splitlines() if line.startswith(('   ', 'total:'))]
+    bank_lines = [line for line in r.stdout.splitlines() if line.startswith('bank') and not line.endswith(' 0 suspicious groups')]
+    ok = r.returncode == code and all(any(e in line for line in r.stdout.splitlines()) for e in expected)
+    ok &= len(bank_lines) == (0 if code == 0 else 1)
+    print(f"{'OK' if ok else 'FAILED'}: {name}: exit code {r.returncode}; " + ('; '.join(reported) or 'no group'))
+    failed |= not ok
+sys.exit(1 if failed else 0)
+EOF

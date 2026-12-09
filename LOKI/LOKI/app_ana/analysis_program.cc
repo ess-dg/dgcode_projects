@@ -109,14 +109,14 @@ int main(int argc, char**argv) {
     ? BankCalibration::fromText(bankCalibrationName, setup->userData().at("bank_calibration_text"))
     : BankCalibration::load(bankCalibrationName);
   PixelatedBanks* banks;
-  const double rearDetectorDistance = setup->geo().getParameterDouble("rear_detector_distance_m") *Units::m;
+  const double detectorCarriage = setup->geo().getParameterDouble("detector_carriage_mm") *Units::mm;
   int strawPixelNumber = 0;
   if(userData.count("analysis_straw_pixel_number")){
     strawPixelNumber = std::stoi(userData["analysis_straw_pixel_number"].c_str());
-    banks = new PixelatedBanks(rearDetectorDistance, strawPixelNumber, 9, bankCalibration);
+    banks = new PixelatedBanks(detectorCarriage, strawPixelNumber, 9, bankCalibration);
   }
   else{ // use default rear bank pixel number
-    banks = new PixelatedBanks(rearDetectorDistance, PixelatedBanks::defaultNumberOfPixelsInStraw, 9, bankCalibration);
+    banks = new PixelatedBanks(detectorCarriage, PixelatedBanks::defaultNumberOfPixelsInStraw, 9, bankCalibration);
     strawPixelNumber = banks->getNumberOfPixelsInStraw(0);//NOTE: assuming same number of pixels for each bank
   }
 
@@ -156,8 +156,9 @@ int main(int argc, char**argv) {
   const int binsz = 160;
   int thetabins = 550/2;
   const double trueThetaMax = 55;
-  const double zmin = (rearDetectorDistance - tubeRadius) - 20; //[mm]  //4980 for 5 m sd distance
-  const double zmax = (rearDetectorDistance - tubeRadius) + 140; //[mm //]5140 for 5 m sd distance
+  const double rearBankFront = banks->getRearBankFrontFaceCentre()[2]; // the front face of the rear bank (z)
+  const double zmin = (rearBankFront - tubeRadius) - 20; //[mm]  //4967 for the front face at 5 m
+  const double zmax = (rearBankFront - tubeRadius) + 140; //[mm //]5127 for the front face at 5 m
 
   auto h_neutron_xy_conv = hc.book2D("Neutron xy (conv)", 2500, -1250, 1250, 2500, -1250, 1250, "neutron_xy_conv");
        h_neutron_xy_conv->setXLabel("-x [mm]");
@@ -228,9 +229,9 @@ int main(int argc, char**argv) {
        h_neutron_pixel_hit_w2->setXLabel("Pixel ID along straw");
        h_neutron_pixel_hit_w2->setYLabel("Straw ID");
   {
-    char rearDistanceText[64];
-    snprintf(rearDistanceText, sizeof(rearDistanceText), "%.17g", rearDetectorDistance/Units::m);
-    h_neutron_pixel_hit_w2->setComment("rear_detector_distance_m=" + std::string(rearDistanceText) + "\n"
+    char carriageText[64];
+    snprintf(carriageText, sizeof(carriageText), "%.17g", detectorCarriage/Units::mm);
+    h_neutron_pixel_hit_w2->setComment("detector_carriage_mm=" + std::string(carriageText) + "\n"
                                        + "straw_pixel_number=" + std::to_string(strawPixelNumber) + "\n"
                                        + "bank_calibration=" + bankCalibrationName + "\n"
                                        + "bank_calibration_text:\n" + bankCalibration.text());

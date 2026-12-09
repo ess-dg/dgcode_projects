@@ -14,7 +14,7 @@ def checkBankCalibration(mcplMetadata):
 
   To process simulations of a calibrated geometry, new instrument definition files would be needed, with the bank
   positions and orientations of that calibration: e.g. made per bank from the bank transforms of G4GeoLoki
-  (LokiAimHelper.AimHelper(rear, pixels, 9, calibration).getBankTransform(bank): rotation and position of the bank
+  (LokiAimHelper.AimHelper(carriage, pixels, 9, calibration).getBankTransform(bank): rotation and position of the bank
   volume), or with per-pixel positions from sb_g4geoloki_writepixelfile --bankCalibration NAME; and the template
   placeholders and checks of this module would have to be adapted to them.'''
   calibration = mcplMetadata.get('bank_calibration', '')
@@ -31,6 +31,12 @@ def checkBankCalibration(mcplMetadata):
           f'instrument definition files with its bank positions, see LokiMantid/python/workspaceCreator.py.)\033[0m',
           file=sys.stderr)
 
+
+def nominalRearDetectorDistance(detectorCarriageMm):
+  """The front face distance of the rear bank [m] of the NOMINAL geometry (the only one of the instrument definition):
+  5 m (its carriage zero position, BcsBanks::nominalRearBankDistanceAtCarriageZero) + the detector carriage."""
+  return 5.0 + float(detectorCarriageMm) / 1000.0
+
 class workspaceCreator:
   '''Creates Mantid workspaces for mantidpython processing. NOTE: the instrument definition is the NOMINAL Geant4
   geometry (see checkBankCalibration).'''
@@ -40,7 +46,7 @@ class workspaceCreator:
     self.bankIds = params.get('aiming_bank_id')
     self.nominalSourceSampleDistance = params.get('nominal_source_sample_distance_meters')
     self.preSampleMonitorDistance = params.get('source_monitor_distance_meters')
-    self.rearDetDistance = params.get('rear_detector_distance_m')
+    self.rearDetDistance = nominalRearDetectorDistance(params.get('detector_carriage_mm'))
     self.pixelNumber = params.get('analysis_straw_pixel_number')
     self.singleNexus = singleNexus
     #read idf templates

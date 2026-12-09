@@ -98,6 +98,8 @@ BankCalibration BankCalibration::parse(const std::string& text, const std::strin
   calibration.m_text = text;
   bool formatSeen = false;
   bool nameSeen = false;
+  int version = 0;
+  bool directionSeen = false;
   std::string line;
   int lineNumber = 0;
   while (std::getline(file, line)) {
@@ -107,13 +109,29 @@ BankCalibration BankCalibration::parse(const std::string& text, const std::strin
     if (!(words >> key) || key[0] == '#')
       continue; // empty or comment line
     if (!formatSeen) {
-      int version = 0;
       std::string extra;
       if (key != "loki_bank_calibration" || !(words >> version) || (words >> extra))
         fail(lineNumber, "the first line must be 'loki_bank_calibration <version>'");
-      if (version != 1)
-        fail(lineNumber, "unsupported format version " + std::to_string(version) + " (supported: 1)");
+      if (version != 2)
+        fail(lineNumber, "unsupported format version " + std::to_string(version) + " (supported: 2)");
       formatSeen = true;
+    }
+    else if (key == "carriage_direction") {
+      if (!nameSeen || directionSeen || !calibration.isNominal())
+        fail(lineNumber, "one 'carriage_direction' line, after 'name' and before the bank lines");
+      std::array<double,3> direction;
+      for (double& value : direction)
+        if (!(words >> value) || !std::isfinite(value))
+          fail(lineNumber, "carriage_direction needs 3 finite numbers");
+      std::string extra;
+      if (words >> extra)
+        fail(lineNumber, "unexpected value '" + extra + "' after the 3 numbers of carriage_direction");
+      if (std::abs(std::sqrt(dot(direction, direction)) - 1) > 1e-12)
+        fail(lineNumber, "carriage_direction must be a unit vector");
+      if (direction[2] <= 0)
+        fail(lineNumber, "carriage_direction: z must be positive (along the beam)");
+      calibration.m_carriageDirection = direction;
+      directionSeen = true;
     }
     else if (key == "name") {
       std::string fileCalibrationName, extra;
@@ -131,6 +149,8 @@ BankCalibration BankCalibration::parse(const std::string& text, const std::strin
     else if (key == "bank") {
       if (!nameSeen)
         fail(lineNumber, "the 'name' line must come before the bank lines");
+      if (!directionSeen)
+        fail(lineNumber, "the 'carriage_direction' line must come before the bank lines");
       int bankId = -1;
       std::array<double,12> values;
       if (!(words >> bankId))
@@ -178,8 +198,8 @@ BankCalibration BankCalibration::parse(const std::string& text, const std::strin
       fail(lineNumber, "unknown line '" + key + "'");
     }
   }
-  if (!formatSeen || !nameSeen)
-    fail(lineNumber, "incomplete file (the 'loki_bank_calibration' and 'name' lines are required)");
+  if (!formatSeen || !nameSeen || !directionSeen)
+    fail(lineNumber, "incomplete file (the 'loki_bank_calibration', 'name' and 'carriage_direction' lines are required)");
   if (calibration.isNominal())
     fail(lineNumber, "no bank line (use '" + nominalName + "' for the nominal geometry)");
   return calibration;
@@ -222,7 +242,7 @@ std::map<int, std::array<double,3>> BankCalibration::parseShifts(const std::stri
       if (!std::isfinite(value))
         throw std::runtime_error("BankCalibration: invalid bank shift '" + item + "'");
     if (bankId == 0 && shift[2] != 0.0)
-      throw std::runtime_error("BankCalibration: the z of the rear bank (0) is rear_detector_distance_m, not a shift: '" + item + "'");
+      throw std::runtime_error("BankCalibration: the rear bank (0) moves with detector_carriage_mm (along the carriage direction), not with a shift along z: '" + item + "'");
     out[bankId] = shift;
   }
   return out;

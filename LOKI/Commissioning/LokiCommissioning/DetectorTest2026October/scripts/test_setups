@@ -50,7 +50,7 @@ PYEOF
     [ $? == 0 ] || exit 1
 done
 
-# the z of the rear bank is rear_detector_distance_m: a dz of bank 0 is an error, its dx and dy are not
+# the rear bank moves with detector_carriage_mm (along the carriage direction): a dz of bank 0 is an error, its dx and dy are not
 python3 - <<'PYEOF' || exit 1
 import sys
 import G4GeoLoki.LokiAimHelper as LokiAim

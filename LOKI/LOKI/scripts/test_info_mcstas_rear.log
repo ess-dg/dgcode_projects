@@ -1,0 +1,9 @@
+McStas rear bank of bank_calibration=2026-September-SAM-606 (carriage zero position, [m]):
+  rear front face centre: 0.003597081, 0.000540016, 4.985657249
+  beamstop centre: 0.003548173, 0.000467246, 4.935657326
+  carriage direction: -0.0012617006891814, 0, 0.999999204055369
+1. the values of LOKI_main.instr (DECLARE): yes
+2. front face centre = loki-geometry within 1e-6 mm: True
+3. beamstop 50 mm in front of the front face along the bank normal (0.000978, 0.001455, 0.999998): True
+4. carriage direction = the carriage_direction line of 2026-September-SAM-606: True
+failures: 0

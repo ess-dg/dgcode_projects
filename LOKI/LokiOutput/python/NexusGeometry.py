@@ -1,12 +1,12 @@
 """Positions in a NeXus file (the transformation chains, with numpy only) and the geometry consistency check.
 
-  sb_lokioutput_nexusgeometry NEXUSFILE [DETECTIONFILE] [--rear-detector-distance M --bank-calibration NAME]
-                                        [--carriage MM] [--pixels-per-straw N]
+  sb_lokioutput_nexusgeometry NEXUSFILE [DETECTIONFILE] [--detector-carriage MM --bank-calibration NAME]
+                                        [--file-carriage MM] [--pixels-per-straw N]
 
 The check compares, pixel id by pixel id, the pixel positions of a LoKI NeXus file (e.g. a measured file used as the
 template of sb_lokioutput_writenexus: the pixel offsets of the file writer through the full transformation chain of
-each bank) with the pixel centres of the simulated geometry (G4GeoLoki AimHelper: bank calibration, rear detector
-distance and pixels per straw, from the header of a detection file of the analysis or given with the options), and
+each bank) with the pixel centres of the simulated geometry (G4GeoLoki AimHelper: bank calibration, detector carriage
+and pixels per straw, from the header of a detection file of the analysis or given with the options), and
 prints the offsets per bank (median and maximum distance, median offset vector). The same pixel id must be the same
 physical pixel: the check also tells which straw order (the LoKI readout order or its reverse) and which pixel order
 along the straws fit the file best.
@@ -14,7 +14,8 @@ along the straws fit the file best.
 The transformation chains are resolved as scippnexus does (ess.reduce: value * vector; translation or rotation; the
 offset attribute applied first; NXlog values: their entry at /entry/start_time if they have several, or --log-entry;
 an empty NXlog of a transformation, e.g. detector_carriage/transformations/motion of the measured files, takes the
-value of its positioner's `value` log, as sb_lokioutput_writenexus does): no scipp needed.
+value of its positioner's `value` log, as sb_lokioutput_writenexus does: a workaround, EmptyCarriageLogFix.py): no
+scipp needed.
 """
 import posixpath
 
@@ -68,12 +69,12 @@ class ChainError(ValueError):
 
 def log_value(group, entry=None):
     """The value of an NXlog with a single entry (or the given entry index), and its unit. An empty NXlog of a
-    transformation: the value of the `value` NXlog of its positioner (as sb_lokioutput_writenexus fills it)."""
+    transformation: the value of the `value` NXlog of its positioner (a workaround, see EmptyCarriageLogFix.py)."""
     value = group['value']
     if value.shape[0] == 0:
-        parent = group.parent.parent if _attr(group.parent, 'NX_class') == 'NXtransformations' else group.parent
-        source = parent.get('value')
-        if source is not None and hasattr(source, 'keys') and source.name != group.name and 'value' in source:
+        import LokiOutput.EmptyCarriageLogFix as EmptyCarriageLogFix
+        source = EmptyCarriageLogFix.positioner_log(group)
+        if source is not None:
             return log_value(source, entry)
         raise ChainError(f'{group.name}: empty NXlog in a transformation chain')
     if value.shape[0] > 1 and entry is None:
@@ -120,8 +121,13 @@ def transformation_matrix(obj, log_entry=None, carriage_mm=None):
     else:
         raise ChainError(f'{obj.name}: transformation_type "{kind}"')
     if 'offset' in obj.attrs:
+        offset = np.asarray(obj.attrs['offset'], dtype=np.float64)
+        if np.any(offset) and 'offset_units' not in obj.attrs:  # (required by NeXus with an offset: no guessing)
+            raise ChainError(f'{obj.name}: an offset without offset_units')
         offset_unit = _attr(obj, 'offset_units', 'm')
-        m = m @ _translation(np.asarray(obj.attrs['offset'], dtype=np.float64) * _LENGTH[offset_unit])
+        if offset_unit not in _LENGTH:
+            raise ChainError(f'{obj.name}: unknown offset_units "{offset_unit}"')
+        m = m @ _translation(offset * _LENGTH[offset_unit])
     return m
 
 
@@ -182,7 +188,7 @@ def pixel_positions(h5file, detector_path, log_entry=None, carriage_mm=None):
 
 def simulated_pixel_positions(geometry):
     """The pixel centres [m] of the simulated geometry (pixel-id order) and its AimHelper; geometry: the dict of
-    Hdf5Output (rear_detector_distance_m, straw_pixel_number, bank_calibration, bank_calibration_text)."""
+    Hdf5Output (detector_carriage_mm, straw_pixel_number, bank_calibration, bank_calibration_text)."""
     import LokiOutput.Hdf5Output as Hdf5Output
     helper = Hdf5Output.aim_helper(geometry)
     return Hdf5Output.pixel_positions(helper, geometry['straw_pixel_number']), helper
@@ -209,7 +215,7 @@ def compare(h5file, geometry, instrument='/entry/instrument', log_entry=None, ca
     pixels = geometry['straw_pixel_number']
     results = {}
     out(f'Geometry check: {h5file.filename} vs the simulated geometry (bank_calibration '
-        f'{geometry["bank_calibration"]}, rear_detector_distance_m {geometry["rear_detector_distance_m"]:g}, '
+        f'{geometry["bank_calibration"]}, detector_carriage_mm {geometry["detector_carriage_mm"]:g}, '
         f'{pixels} pixels per straw); offsets = file - simulation, per pixel id')
     out(f'  {"bank":>4} {"pixels":>8} {"first id":>9} {"median [mm]":>11} {"max [mm]":>9}   median offset x, y, z [mm]'
         '   best order (median [mm] of the alternatives)')
@@ -249,17 +255,17 @@ def geometry_from_detection_file(path):
     import LOKI.McplMetadata as McplMetadata
     meta = McplMetadata.read(path)
     g = meta.geant4
-    missing = [k for k in ('rear_detector_distance_m', 'analysis_straw_pixel_number', 'bank_calibration') if k not in g]
+    missing = [k for k in ('detector_carriage_mm', 'analysis_straw_pixel_number', 'bank_calibration') if k not in g]
     if missing:
         raise ValueError(f'{path}: no {", ".join(missing)} in the header (not a detection file of the LOKI analysis?)')
-    return dict(rear_detector_distance_m=float(g['rear_detector_distance_m']),
+    return dict(detector_carriage_mm=float(g['detector_carriage_mm']),
                 straw_pixel_number=int(g['analysis_straw_pixel_number']),
                 bank_calibration=g['bank_calibration'], bank_calibration_text=g.get('bank_calibration_text', ''))
 
 
-def given_geometry(rear_detector_distance_m, bank_calibration, pixels_per_straw):
+def given_geometry(detector_carriage_mm, bank_calibration, pixels_per_straw):
     import G4GeoLoki.LokiAimHelper as LokiAim
-    return dict(rear_detector_distance_m=float(rear_detector_distance_m), straw_pixel_number=int(pixels_per_straw),
+    return dict(detector_carriage_mm=float(detector_carriage_mm), straw_pixel_number=int(pixels_per_straw),
                 bank_calibration=bank_calibration,
                 bank_calibration_text=LokiAim.bankCalibrationText(bank_calibration, ''))
 
@@ -271,23 +277,24 @@ def main(argv=None):
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     parser.add_argument('nexusfile', help='a LoKI NeXus file (e.g. a measured file or a stripped template)')
     parser.add_argument('detectionfile', nargs='?', help='a detection file of the analysis (its recorded geometry)')
-    parser.add_argument('--rear-detector-distance', type=float, metavar='M', help='the simulated geometry: '
-                        'rear_detector_distance_m (instead of a detection file)')
+    parser.add_argument('--detector-carriage', type=float, metavar='MM', help='the simulated geometry: '
+                        'detector_carriage_mm (instead of a detection file)')
     parser.add_argument('--bank-calibration', default=None, metavar='NAME', help='the simulated geometry: bank_calibration')
     parser.add_argument('--pixels-per-straw', type=int, default=512, help='the simulated geometry (default 512)')
-    parser.add_argument('--carriage', type=float, default=None, metavar='MM',
-                        help='the detector carriage position (all its NXlogs) for the positions (default: the file value)')
+    parser.add_argument('--file-carriage', type=float, default=None, metavar='MM',
+                        help='the detector carriage of the NeXus file (all its NXlogs) for its positions (default: the '
+                             'file value)')
     parser.add_argument('--log-entry', type=int, default=None, metavar='I',
                         help='the entry of time-dependent NXlogs in the transformation chains (default: the entry at the run start)')
     args = parser.parse_args(argv)
     if args.detectionfile:
         geometry = geometry_from_detection_file(args.detectionfile)
-    elif args.rear_detector_distance is not None and args.bank_calibration:
-        geometry = given_geometry(args.rear_detector_distance, args.bank_calibration, args.pixels_per_straw)
+    elif args.detector_carriage is not None and args.bank_calibration:
+        geometry = given_geometry(args.detector_carriage, args.bank_calibration, args.pixels_per_straw)
     else:
-        parser.error('give a detection file or --rear-detector-distance and --bank-calibration')
+        parser.error('give a detection file or --detector-carriage and --bank-calibration')
     with h5py.File(args.nexusfile, 'r') as f:
-        compare(f, geometry, log_entry=args.log_entry, carriage_mm=args.carriage)
+        compare(f, geometry, log_entry=args.log_entry, carriage_mm=args.file_carriage)
 
 
 if __name__ == '__main__':

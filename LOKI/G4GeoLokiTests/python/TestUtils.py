@@ -44,8 +44,8 @@ class PixelCalc:
     """Thin wrapper around PixelatedBanks (the class used by the analysis programs
     to convert hits to pixel ids)"""
 
-    def __init__( self, rear, n, nbanks, bankCalibration = _NOMINAL ):
-        o = _impl.PixelCalc( float( rear ), int( n ), int( nbanks ), bankCalibration )
+    def __init__( self, carriage, n, nbanks, bankCalibration = _NOMINAL ):
+        o = _impl.PixelCalc( float( carriage ), int( n ), int( nbanks ), bankCalibration )
         self._o = o
         for name in ( 'getPixelId', 'getBankTransform', 'getNominalBankTransform', 'getBankNotch',
                       'isBankCalibrated', 'getBankCalibrationName', 'getBankCalibrationFile',

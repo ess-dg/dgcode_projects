@@ -1,4 +1,4 @@
---- rear=5.0 m, 256 pixels/straw, total pixels=1605632
+--- detector carriage 0 mm, 256 pixels/straw, total pixels=1605632
   bank 0: 56448 checks done, local pixel index returned beyond the straw ends: [0, 255]
   bank 1: 16128 checks done, local pixel index returned beyond the straw ends: [0, 255]
   bank 2: 12096 checks done, local pixel index returned beyond the straw ends: [0, 255]
@@ -8,7 +8,7 @@
   bank 6: 32256 checks done, local pixel index returned beyond the straw ends: [0, 255]
   bank 7: 20160 checks done, local pixel index returned beyond the straw ends: [0, 255]
   bank 8: 32256 checks done, local pixel index returned beyond the straw ends: [0, 255]
---- rear=10.0 m, 512 pixels/straw, total pixels=3211264
+--- detector carriage 5000 mm, 512 pixels/straw, total pixels=3211264
   bank 0: 15680 checks done, local pixel index returned beyond the straw ends: [0, 511]
   bank 1: 4480 checks done, local pixel index returned beyond the straw ends: [0, 511]
   bank 2: 3360 checks done, local pixel index returned beyond the straw ends: [0, 511]

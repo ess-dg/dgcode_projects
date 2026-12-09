@@ -26,11 +26,24 @@ struct BankTransform {
 /// by BcsTube and BcsPack, the masks by BoronMasks and CalibMasks (the rear calibration mask plate).
 class BcsBanks {
 public:
-  /// bankCalibration: the name of the bank calibration (see BankCalibration.hh), the default is the
-  /// nominal geometry.
-  BcsBanks(double rearBankDistance, int numberOfBanks = 9, const std::string& bankCalibration = BankCalibration::nominalName);
+  /// detectorCarriage: the position of the detector carriage of the rear bank (0) [length], 0 at its zero position
+  /// (the 5 m position), as the detector_carriage motor of the instrument (NeXus /entry/instrument/detector_carriage);
+  /// the rear bank is at its zero position + detectorCarriage * the carriage direction (see getBankTransform).
+  /// bankCalibration: the name of the bank calibration (see BankCalibration.hh), the default is the nominal geometry.
+  BcsBanks(double detectorCarriage, int numberOfBanks = 9, const std::string& bankCalibration = BankCalibration::nominalName);
   /// With a bank calibration object (e.g. BankCalibration::fromText of the calibration recorded in a simulation output).
-  BcsBanks(double rearBankDistance, int numberOfBanks, const BankCalibration& bankCalibration);
+  BcsBanks(double detectorCarriage, int numberOfBanks, const BankCalibration& bankCalibration);
+  /// The front face distance of the rear bank of the nominal geometry at the carriage zero position (5 m).
+  static const double nominalRearBankDistanceAtCarriageZero;
+  double getDetectorCarriage() const { return m_detectorCarriage; }
+  /// The front face centre F of the rear bank (0) at the detector carriage position of this object (world frame).
+  std::array<double,3> getRearBankFrontFaceCentre() const;
+  /// The centre of the beamstop in the bank frame of the rear bank: 5 cm in front of the detector front, at its
+  /// nominal place in the bank (where the beam axis crosses that depth in the nominal placement). The beamstop is on
+  /// the detector carriage: with a bank calibration it moves with the rear bank (the same place in the bank frame).
+  std::array<double,3> getBeamstopPositionInBankFrame() const;
+  /// The beamstop centre in the world frame (getBankTransform(0) of getBeamstopPositionInBankFrame).
+  std::array<double,3> getBeamstopPosition() const;
   int getNumberOfBanks() const;
   /// Throws std::out_of_range if bankId is not 0-8 (the functions of the bank placement and of the pixel ids check
   /// their input with it; the table accessors only assert, which release builds do not check).
@@ -93,8 +106,10 @@ public:
   /// PixelatedBanks): from the front face centre F and the bank axes u, w, n (see BankCalibration.hh),
   /// R = [n | s*w | -s*u] (s = -1 for the banks mounted upside down, see areTubesInverselyNumbered) and
   /// translation = F - R * getFrontFaceCentreInBank. F, u, w, n come from the bank calibration in use, or, for
-  /// the nominal geometry, from the tables (see nominalBankPlacement). For the rear bank (0) the z of F is the rear
-  /// detector distance.
+  /// the nominal geometry, from the tables (see nominalBankPlacement). The rear bank (0) is on the detector carriage:
+  /// its F (nominal or from the calibration) is its position at the carriage zero position, and it is moved by
+  /// detectorCarriage * the carriage direction of the calibration ((0, 0, 1) for the nominal geometry): the same as
+  /// detector_carriage_zero + value * vector of the NeXus files.
   BankTransform getBankTransform(const int bankId) const;
   /// The nominal placement of a bank (the same as getBankTransform without a calibration).
   BankTransform getNominalBankTransform(const int bankId) const;
@@ -128,7 +143,7 @@ public:
   std::vector<std::array<double,3>> getBankBoxOverlapPoints(const int bankId, const int otherBankId) const;
 
 private:
-  const double m_rearBankDistance;
+  const double m_detectorCarriage;
   const int m_numberOfBanks;
   BankCalibration m_bankCalibration;
   std::array<BankTransform,9> m_calibratedTransforms; // valid for the calibrated banks

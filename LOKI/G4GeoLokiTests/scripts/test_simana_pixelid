@@ -45,16 +45,16 @@ chk = Checker()
 NOMINAL = 'nominal-geant4-geometry'  # (explicit: the default of the geometry is the 2026-September-SAM-606 calibration)
 
 REPEAT = 20
-REAR = 5000.0
+CARRIAGE = 0.0  # [mm] the rear bank at its 5 m position
 def run(calibration, N):
     """calibration: the bank_calibration of the geometry, the aiming and the analysis; N: pixels per straw"""
     tolerance = 0  # [pixels] detection vs conversion point
     print('=' * 90)
     print(f'bank_calibration={os.path.basename(calibration)}, {N} pixels per straw')
     calibration_args = [f'bank_calibration={calibration}', f'aiming_bank_calibration={calibration}']
-    aim = LokiAim.AimHelper(REAR, N, NBANKS, calibration)
-    pc = TU.PixelCalc(REAR, N, NBANKS, calibration)
-    pc_nominal = TU.PixelCalc(REAR, N, NBANKS, NOMINAL)
+    aim = LokiAim.AimHelper(CARRIAGE, N, NBANKS, calibration)
+    pc = TU.PixelCalc(CARRIAGE, N, NBANKS, calibration)
+    pc_nominal = TU.PixelCalc(CARRIAGE, N, NBANKS, NOMINAL)
 
     targets = []
     for b in range(NBANKS):
@@ -72,7 +72,7 @@ def run(calibration, N):
     nevts = len(targets) * REPEAT
     sim = subprocess.run(['sb_g4geolokitests_simpixeltargets', '-lQGSP_BIC_HP', f'-n{nevts}', '--seed=123456789',
                           f'target_pixel_ids={",".join(map(str, targets))}', f'repeat={REPEAT}',
-                          f'rear_detector_distance_mm={REAR}', 'rear_detector_distance_m=5.0',
+                          f'aiming_detector_carriage_mm={CARRIAGE}', f'detector_carriage_mm={CARRIAGE}',
                           f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
                           'neutron_wavelength_aangstrom=6.0'] + calibration_args,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

@@ -3,7 +3,7 @@
 # The production masking chain for the WHOLE instrument (long):
 #   sb_lokimasking_sim: MaskingSourceGen aims one geantino (particle_type=geantino gravity=no; the default is a
 #   neutron with gravity) at the AimHelper centre
-#   of every pixel of all 9 banks (4 pixels per straw, rear bank at 5 m; the details of the
+#   of every pixel of all 9 banks (4 pixels per straw, detector carriage 0: rear bank at 5 m; the details of the
 #   masking along a straw are tested by test_masking_chain);
 #   sb_lokimasking_ana: pixels entered without crossing an absorber are visible,
 #   all others are written as masked, one Mantid mask file per bank.
@@ -37,12 +37,12 @@ N = 4
 
 def run(calibration=NOMINAL):
     """calibration: the bank_calibration of the geometry (also used by the aiming and the analysis)"""
-    aim = LokiAim.AimHelper(5000.0, N) if calibration == NOMINAL else LokiAim.AimHelper(5000.0, N, 9, calibration)
+    aim = LokiAim.AimHelper(0.0, N) if calibration == NOMINAL else LokiAim.AimHelper(0.0, N, 9, calibration)
     total = aim.getTotalNumberOfPixels()
     d = 'run_full_instrument' if calibration == NOMINAL else f'run_full_instrument_{calibration}'
     os.makedirs(d, exist_ok=True)
     args = ['-lPL_Empty', 'particle_type=geantino', 'gravity=no', f'-n{total}', '-j1', f'aiming_straw_pixel_number={N}', f'analysis_straw_pixel_number={N}',
-            'rear_detector_distance_m=5', 'masking_only=False']
+            'detector_carriage_mm=0', 'masking_only=False']
     args.append(f'bank_calibration={calibration}')  # also used by the aiming (MaskingSourceGen) and the analysis
     if calibration != NOMINAL:
         print('=' * 90)
@@ -54,7 +54,7 @@ def run(calibration=NOMINAL):
                          stderr=subprocess.STDOUT, text=True)
     if not chk.check(ana.returncode == 0, f'analysis failed:\n{ana.stdout[-3000:]}'):
         return None
-    print(f'{total} pixels aimed at ({N} per straw), rear bank at 5 m')
+    print(f'{total} pixels aimed at ({N} per straw), detector carriage 0 (rear bank at 5 m)')
     warnings = [line for line in ana.stdout.splitlines() if line.startswith('WARNING')]
     chk.check(not warnings, 'coverage warnings: ' + '; '.join(warnings))
     hc = sh.HistCollection(os.path.join(d, 'bcsloki_masking.shist'))

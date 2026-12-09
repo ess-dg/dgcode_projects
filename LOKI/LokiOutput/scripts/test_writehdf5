@@ -26,8 +26,8 @@ def check(ok, message):
 collection = sh.HistCollection('bcsloki_sans.shist')
 geometry = H.parse_geometry_comment(collection.hist(H.PIXEL_W2_HIST).comment)
 pixels = geometry['straw_pixel_number']
-print(f"recorded geometry: bank_calibration {geometry['bank_calibration']}, rear detector distance "
-      f"{geometry['rear_detector_distance_m']:g} m, {pixels} pixels per straw")
+print(f"recorded geometry: bank_calibration {geometry['bank_calibration']}, detector carriage "
+      f"{geometry['detector_carriage_mm']:g} mm, {pixels} pixels per straw")
 hits = [(0, 2.5), (0, 0.5), (12345, 1.0), (1000000, 3.0), (1605632 - 1, 1.0)]
 for pid, w in hits:
     collection.hist(H.PIXEL_HIST).fill(pid % pixels + 0.5, pid // pixels + 0.5, w)
@@ -81,7 +81,7 @@ check(ok, 'tube and straw indices = those of the geometry (300 random pixels)')
 
 # outputs of another geometry cannot be added up; older outputs (no squared weights) need the geometry given
 other = sh.HistCollection('bcsloki_sans.shist')
-other.hist(H.PIXEL_W2_HIST).setComment(other.hist(H.PIXEL_W2_HIST).comment.replace('rear_detector_distance_m=', 'rear_detector_distance_m=1'))
+other.hist(H.PIXEL_W2_HIST).setComment(other.hist(H.PIXEL_W2_HIST).comment.replace('detector_carriage_mm=', 'detector_carriage_mm=1'))
 other.saveToFile('other.shist', True)
 r = writehdf5('bcsloki_sans.shist', 'other.shist', '-o', 'bad.h5')
 check(r.returncode != 0 and 'another geometry' in r.stderr, 'error for outputs of different geometries')
@@ -90,7 +90,7 @@ old.remove(H.PIXEL_W2_HIST)
 old.saveToFile('old.shist', True)
 r = writehdf5('old.shist', '-o', 'old.h5')
 check(r.returncode != 0 and 'no recorded geometry' in r.stderr, 'older output without the given geometry: error')
-old_geometry = ('--rear-detector-distance', str(geometry['rear_detector_distance_m']), '--bank-calibration')
+old_geometry = ('--detector-carriage', str(geometry['detector_carriage_mm']), '--bank-calibration')
 r = writehdf5('old.shist', '-o', 'old.h5', *old_geometry, geometry['bank_calibration'])
 with h5py.File('old.h5') as f:
     check(r.returncode == 0 and 'WARNING: older analysis output' in r.stdout and 'geometry_note' in f['entry'].attrs
@@ -104,7 +104,7 @@ with h5py.File('old0.h5') as f0, h5py.File('oldshift.h5') as f:
     check(r.returncode == 0 and 'bank shifts: 2:0,0,570' in r.stdout and np.allclose(z[2], 0.57) and np.all(z[1] == 0),
           'older output with --bank-shifts: only bank 2 is moved')
 r = writehdf5('old.shist', '-o', 'bad.h5', *old_geometry, '2026-September-SAM-606', '--bank-shifts', '0:0,0,5')
-check(r.returncode != 0 and 'rear_detector_distance_m' in r.stderr, 'error for a wrong bank shift')
+check(r.returncode != 0 and 'detector_carriage_mm' in r.stderr, 'error for a wrong bank shift')
 
 # the AmBe rate at 1 Ci: with --ambe-yield, and from the log of a simanachain directory (also with --chainmult: runsim_part*)
 r = writehdf5('filled.shist', '-o', 'ambe.h5', '--ambe-yield', '0.4')

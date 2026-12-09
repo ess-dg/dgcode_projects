@@ -15,7 +15,7 @@ launcher.addParameterInt("analysis_straw_pixel_number", 256)
 
 def addUserData():
     launcher.setUserData("analysis_straw_pixel_number", str(launcher.getParameterInt('analysis_straw_pixel_number')))
-    launcher.setUserData("rear_detector_distance_m", str(geo.getParameterDouble("rear_detector_distance_m")))
+    launcher.setUserData("detector_carriage_mm", repr(geo.getParameterDouble("detector_carriage_mm")))
 launcher.addPrePreInitHook(addUserData)
 launcher.setOutput('pixeltargets', 'REDUCED')
 launcher.go()

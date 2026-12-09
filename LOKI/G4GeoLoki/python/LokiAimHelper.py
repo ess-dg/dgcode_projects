@@ -24,8 +24,9 @@ def absorberVolumeNames():
 
 TUBE_WALL_NAME = _impl.tube_wall_name()
 
-def AimHelper( rearBankDistance, strawPixelNumber = DEFAULT_NUMBER_OF_PIXELS_IN_STRAW,
+def AimHelper( detectorCarriage, strawPixelNumber = DEFAULT_NUMBER_OF_PIXELS_IN_STRAW,
                numberOfBanks = 9, bankCalibration = NOMINAL_BANK_CALIBRATION ):
-    """Create an AimHelper object (the defaults are those of the C++ class)"""
-    return _impl.AimHelper( float( rearBankDistance ), int( strawPixelNumber ),
+    """Create an AimHelper object (the defaults are those of the C++ class). detectorCarriage: the position of the
+    detector carriage of the rear bank [mm] (the geometry parameter detector_carriage_mm), 0 at its zero position."""
+    return _impl.AimHelper( float( detectorCarriage ), int( strawPixelNumber ),
                             int( numberOfBanks ), bankCalibration )

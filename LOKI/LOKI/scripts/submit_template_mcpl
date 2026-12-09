@@ -8,17 +8,17 @@ baseDir = '/mnt/groupdata/detector/workspaces/mklausz/centos7/lokiSimulations'
 # nJobs, nEventsPerJob, additionalNeutrons= (1551, 100000, 63642) # total: 155163642 (from the MCPL file)
 # mcplFile = baseDir + '/mcstas/samp18_2kA_split1000_1e11/loki-collen_3p0m-ap1_30mm-ap2_10mm-lmin_3p0A-lmax_11p5A_frontmid.mcpl.gz'
 # outputdir= baseDir + '/geant4/samp18_2kA_split1000_1e11/frontmid'
-# rearDetDistance = 5 #[m] (this doesn't really matter for the frontmid bank simulation)
+# detectorCarriage = 0 #[mm] the 5 m position (this doesn't really matter for the frontmid bank simulation)
 
 # nJobs, nEventsPerJob, additionalNeutrons= (21115, 100000, 34621) # total: 2111534621 (from the MCPL file)
 # mcplFile = baseDir + '/mcstas/samp18_2kA_split1000_1e11/loki-collen_3p0m-ap1_30mm-ap2_10mm-lmin_3p0A-lmax_11p5A_rear_5p0m.mcpl.gz'
 # outputdir= baseDir + '/geant4/samp18_2kA_split1000_1e11/rear5'
-# rearDetDistance = 5 #[m]
+# detectorCarriage = 0 #[mm] the 5 m position
 
 nJobs, nEventsPerJob, additionalNeutrons= (21126, 100000, 70927) # total: 2112670927 (from the MCPL file)
 mcplFile = baseDir + '/mcstas/samp18_2kA_split1000_1e11/loki-collen_3p0m-ap1_30mm-ap2_10mm-lmin_3p0A-lmax_11p5A_rear_10p0m.mcpl.gz'
 outputdir= baseDir + '/geant4/samp18_2kA_split1000_1e11/rear10'
-rearDetDistance = 10 #[m]
+detectorCarriage = 5000 #[mm] the 10 m position (must be the detector_carriage_mm of the McStas simulation)
 
 submitJobRange = [1000, 2000] #limit how many jobs are submitted at once (prevent DMSC overuse)
 
@@ -29,7 +29,7 @@ cmdbase = ['sb_loki_simanachain'
           ,'event_gen=mcpl'
           ,'analysis_straw_pixel_number=512'
           ,'bank_calibration=2026-September-SAM-606' #the surveyed (as built) bank positions, also the default; nominal-geant4-geometry: the design
-          ,f'rear_detector_distance_m={rearDetDistance}'
+          ,f'detector_carriage_mm={detectorCarriage}'
           ,f'input_file={mcplFile}'
           ,'--cleanup']
 

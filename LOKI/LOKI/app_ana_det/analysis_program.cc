@@ -65,13 +65,13 @@ int main(int argc, char**argv) {
     ? BankCalibration::fromText(bankCalibrationName, setup->userData().at("bank_calibration_text"))
     : BankCalibration::load(bankCalibrationName);
   PixelatedBanks* banks;
-  const double rearDetectorDistance = setup->geo().getParameterDouble("rear_detector_distance_m") *Units::m;
+  const double detectorCarriage = setup->geo().getParameterDouble("detector_carriage_mm") *Units::mm;
   if(userData.count("analysis_straw_pixel_number")){
     const int strawPixelNumber = std::stoi(userData["analysis_straw_pixel_number"].c_str());
-    banks = new PixelatedBanks(rearDetectorDistance, strawPixelNumber, 9, bankCalibration);
+    banks = new PixelatedBanks(detectorCarriage, strawPixelNumber, 9, bankCalibration);
   }
   else{ // use default rear bank pixel number
-    banks = new PixelatedBanks(rearDetectorDistance, PixelatedBanks::defaultNumberOfPixelsInStraw, 9, bankCalibration);
+    banks = new PixelatedBanks(detectorCarriage, PixelatedBanks::defaultNumberOfPixelsInStraw, 9, bankCalibration);
   }
   { // the bank placements of the simulation (checked by the LokiMantid scripts)
     mcpl_hdr_add_data(detMcpl, "bank_calibration", bankCalibrationName.size(), bankCalibrationName.c_str());

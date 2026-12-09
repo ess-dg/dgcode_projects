@@ -12,7 +12,7 @@ class PixelTargetGen(G4CustomPyGen.GenBase):
         # length limit of a command line argument on Linux (128 kB)
         self.addParameterString("target_pixel_ids_file", "")
         self.addParameterInt("repeat", 1)
-        self.addParameterDouble("rear_detector_distance_mm", 5000.0)
+        self.addParameterDouble("aiming_detector_carriage_mm", 0.0)  # the detector_carriage_mm of the geometry
         self.addParameterInt("aiming_straw_pixel_number", 256)
         self.addParameterString("particle", "neutron")
         self.addParameterDouble("neutron_wavelength_aangstrom", 4.0)
@@ -23,7 +23,7 @@ class PixelTargetGen(G4CustomPyGen.GenBase):
         if self.particle == 'neutron':
             gun.set_wavelength_angstrom(self.neutron_wavelength_aangstrom)
         gun.set_position(0, 0, 0)
-        self._aim = LokiAim.AimHelper(self.rear_detector_distance_mm, self.aiming_straw_pixel_number, 9, self.aiming_bank_calibration)
+        self._aim = LokiAim.AimHelper(self.aiming_detector_carriage_mm, self.aiming_straw_pixel_number, 9, self.aiming_bank_calibration)
         if self.target_pixel_ids_file:
             with open(self.target_pixel_ids_file) as f:
                 self._targets = [int(e) for e in f.read().replace(',', ' ').split()]

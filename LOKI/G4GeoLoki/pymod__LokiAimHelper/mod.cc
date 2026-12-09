@@ -28,7 +28,7 @@ SBLDPY_MODULE( _LokiAimHelper )
   m.def( "tube_wall_name", []() { return BcsTube::tubeWallName; } );
 
   m.add_class<AimHelper>( "AimHelper" )
-    .def_init<double, std::int64_t, std::int64_t, std::string>( { "rearBankDistance", "strawPixelNumber",
+    .def_init<double, std::int64_t, std::int64_t, std::string>( { "detectorCarriage", "strawPixelNumber",
                                                                   "numberOfBanks", "bankCalibration" } )
     .def( "getPixelCentreCoordinates", []( const AimHelper& a, std::int64_t pixelId )
     {
@@ -48,6 +48,11 @@ SBLDPY_MODULE( _LokiAimHelper )
       const auto t = a.getBankTransform( bankId );
       return std::make_pair( t.rotation, t.translation );
     }, { "bankId" } )
+    // the detector carriage position [mm], the front face centre of the rear bank and the beamstop centre (world, [mm])
+    .def( "getDetectorCarriage", []( const AimHelper& a ) { return a.getDetectorCarriage(); } )
+    .def( "getRearBankFrontFaceCentre", []( const AimHelper& a ) { return a.getRearBankFrontFaceCentre(); } )
+    .def( "getBeamstopPosition", []( const AimHelper& a ) { return a.getBeamstopPosition(); } )
+    .def( "getCarriageDirection", []( const AimHelper& a ) { return a.getBankCalibration().carriageDirection(); } )
     .def( "getBankCalibrationName", []( const AimHelper& a ) { return a.getBankCalibration().name(); } )
     .def( "isBankCalibrated", []( const AimHelper& a, std::int64_t bankId ) { return a.isBankCalibrated( bankId ); },
           { "bankId" } )

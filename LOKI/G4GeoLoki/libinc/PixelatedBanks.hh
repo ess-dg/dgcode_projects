@@ -6,15 +6,20 @@
 
 class PixelatedBanks : public BcsBanks{
 public:
-  PixelatedBanks(double rearBankDistance);
-  PixelatedBanks(double rearBankDistance, int strawPixelNumber);
-  PixelatedBanks(double rearBankDistance, int strawPixelNumber, int numberOfBanks);
+  PixelatedBanks(double detectorCarriage);
+  PixelatedBanks(double detectorCarriage, int strawPixelNumber);
+  PixelatedBanks(double detectorCarriage, int strawPixelNumber, int numberOfBanks);
   /// bankCalibration: see BcsBanks / BankCalibration.hh
-  PixelatedBanks(double rearBankDistance, int strawPixelNumber, int numberOfBanks, const std::string& bankCalibration);
-  PixelatedBanks(double rearBankDistance, int strawPixelNumber, int numberOfBanks, const BankCalibration& bankCalibration);
+  PixelatedBanks(double detectorCarriage, int strawPixelNumber, int numberOfBanks, const std::string& bankCalibration);
+  PixelatedBanks(double detectorCarriage, int strawPixelNumber, int numberOfBanks, const BankCalibration& bankCalibration);
 
   /// The number of pixels per straw is a property of each object (constructor), 256 if not given.
   static constexpr int defaultNumberOfPixelsInStraw = 256;
+  /// The accepted detector carriage positions [mm] of the pixel tools (AimHelper, the analysis programs): the travel
+  /// 0-5000 mm, and up to 0.1 mm more for the motor readbacks of the measured files (as loki-geometry); the constructors
+  /// throw std::invalid_argument otherwise (e.g. a rear bank distance given instead of the carriage position).
+  static constexpr double maxDetectorCarriageMm = 5000.1;
+  static double checkedDetectorCarriage(double detectorCarriage);
   int getTotalNumberOfPixels() const;
   /// Pixel id from the global position of a hit (x, y, z): the pixel along the straw is taken from the
   /// position along the tubes in the bank frame (getBankTransform), so it also holds for rotated banks. A position

@@ -259,7 +259,7 @@ namespace {
   //to convert hits to pixel ids).
   struct PixelCalc {
     PixelatedBanks pb;
-    PixelCalc(double rear, I n, I nbanks, const std::string& bankCalibration) : pb(rear, n, nbanks, bankCalibration) {}
+    PixelCalc(double carriage, I n, I nbanks, const std::string& bankCalibration) : pb(carriage, n, nbanks, bankCalibration) {}
     I getPixelId(I bank, I tube, I straw, double x, double y, double z) const { return pb.getPixelId(bank,tube,straw,x,y,z); }
     //bank transform: (rotation as 3 rows, translation)
     std::pair<M3,V3> getBankTransform(I bank) const {
@@ -319,7 +319,7 @@ SBLDPY_MODULE( _TestUtils )
     .def("createMaskFile", []( const MFC& o ) { o.mfc.createMaskFile(); });
 
   m.add_class<PixelCalc>("PixelCalc")
-    .def_init<double,I,I,std::string>( { "rear", "n", "nbanks", "bankCalibration" } )
+    .def_init<double,I,I,std::string>( { "carriage", "n", "nbanks", "bankCalibration" } )
     .def("getPixelId", &PixelCalc::getPixelId, { "bank", "tube", "straw", "x", "y", "z" })
     .def("getBankTransform", &PixelCalc::getBankTransform, { "bank" })
     .def("getNominalBankTransform", &PixelCalc::getNominalBankTransform, { "bank" })

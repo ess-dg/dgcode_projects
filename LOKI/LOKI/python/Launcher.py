@@ -51,16 +51,26 @@ def launch(geo, extra_generators=None, user_data=None):
           launcher.addPrePreInitHook(recordWeightNormalisation)
           #sample to MCPL plane distance: from the instrument file in the header (0.2 m if it is not there, older files)
           gen.dz_meter = mcplMeta.plane_distance_m if mcplMeta.plane_distance_m is not None else 0.2
-          if mcplMeta.output == 'rear': #the McStas beamstop (at the rear bank) has already removed its neutrons
-            def checkMcStasRearSettings():
-              geometry = launcher.getGeo()
-              for mcstasName, geoName, getValue in (('reardet', 'rear_detector_distance_m', geometry.getParameterDouble),
-                                                    ('beamstop', 'beamstop_id', geometry.getParameterInt)):
-                mcstasValue = mcplMeta.parameter(mcstasName)
-                geoValue = getValue(geoName)
-                if mcstasValue is not None and mcstasValue != geoValue:
-                  print(f"LOKI Launcher WARNING: {geoName}={geoValue}, but the McStas simulation of the MCPL file used {mcstasName}={mcstasValue}")
-            launcher.addPrePreInitHook(checkMcStasRearSettings)
+          #the McStas settings of the file against this geometry (warnings only, see LOKI/McStasHandover.py)
+          def checkMcStasSettings():
+            from LOKI.McStasHandover import mcstas_handover_warnings
+            geometry = launcher.getGeo()
+            shifts = geometry.getParameterString('bank_shifts_mm')  # "bank:dx,dy,dz;..." (checked by the geometry)
+            try:
+              shiftedBanks = {int(item.split(':')[0]) for item in shifts.split(';') if item.strip()}
+            except ValueError:
+              shiftedBanks = set()  # a wrong value: the geometry reports it
+            calibration = geometry.getParameterString('bank_calibration')
+            settings = dict(
+              detector_carriage_mm=geometry.getParameterDouble('detector_carriage_mm'),
+              beamstop_id=geometry.getParameterInt('beamstop_id'),
+              #(by its text: also the default calibration given by the path of its file)
+              default_bank_calibration=(LokiAim.bankCalibrationText(calibration, '')
+                                        == LokiAim.bankCalibrationText(LokiAim.DEFAULT_BANK_CALIBRATION, '')),
+              bank0_shifted=0 in shiftedBanks)
+            for warning in mcstas_handover_warnings(mcplMeta.parameter, mcplMeta.output, settings):
+              print("LOKI Launcher WARNING: " + warning)
+          launcher.addPrePreInitHook(checkMcStasSettings)
 
         gen.dx_meter = launcher.getParameterDouble('gen_x_offset_meters')
     elif launcher.getParameterString('event_gen')=='flood': #Flood source simulation
@@ -79,7 +89,7 @@ def launch(geo, extra_generators=None, user_data=None):
             bankId = int(bankFilter)
             def aimAtBank(): #when the geometry parameters are final: the bank placement of the geometry in use
               geometry = launcher.getGeo()
-              aimHelper = LokiAim.AimHelper(geometry.getParameterDouble('rear_detector_distance_m')*units.m,
+              aimHelper = LokiAim.AimHelper(geometry.getParameterDouble('detector_carriage_mm')*units.mm,
                                             LokiAim.DEFAULT_NUMBER_OF_PIXELS_IN_STRAW, 9,
                                             geometry.getParameterString('bank_calibration'))
               bankCentre = aimHelper.getBankTransform(bankId)[1] #the centre of the bank volume
@@ -119,7 +129,8 @@ def launch(geo, extra_generators=None, user_data=None):
 
     def addUserData():
       launcher.setUserData("analysis_straw_pixel_number", str(launcher.getParameterInt('analysis_straw_pixel_number')))
-      launcher.setUserData("rear_detector_distance_m", str(launcher.getGeo().getParameterDouble("rear_detector_distance_m")))
+      launcher.setUserData("detector_carriage_mm", repr(launcher.getGeo().getParameterDouble("detector_carriage_mm")))
+      launcher.setUserData("beamstop_id", str(launcher.getGeo().getParameterInt("beamstop_id")))
       # the bank placements (also written to the detection files of the analysis, checked by the LokiMantid scripts)
       bankPlacement = LokiAim.bankPlacementUserData(launcher.getGeo())
       for key, value in bankPlacement.items():

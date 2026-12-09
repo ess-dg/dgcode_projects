@@ -22,7 +22,7 @@
 # the sample only past the boron masks / B4C panels of the banks in front.)
 # Run for the nominal geometry and for the 2026-September-SAM-606 bank calibration
 # (survey-based placements: geometry, aiming and analysis use the calibration), rear bank at
-# 5 m: every straw. The other configurations (rear bank distance, pixels per straw, beamstop,
+# 5 m: every straw. The other configurations (detector carriage, pixels per straw, beamstop,
 # rear calibration mask) only change the absorbers and the bank positions, not the straws inside a
 # tube (a calibration moves whole banks): there only the centre straw of every tube (faster).
 # Also checked: the exit point of every Converter crossing (the point the masking
@@ -40,12 +40,12 @@ chk = Checker()
 NOMINAL = 'nominal-geant4-geometry'  # (explicit: the default of the geometry is the 2026-September-SAM-606 calibration)
 
 
-def run(title, rear_m, n, geo_args, calibration=NOMINAL, straws=range(NSTRAWS)):
+def run(title, carriage_mm, n, geo_args, calibration=NOMINAL, straws=range(NSTRAWS)):
     print('=' * 90)
     print(title + ('' if len(straws) == NSTRAWS else f' (targets in straw {", ".join(map(str, straws))} of every tube)'))
     # the geometry, the aiming and the analysis use the same bank calibration
     geo_args = geo_args + [f'bank_calibration={calibration}', f'aiming_bank_calibration={calibration}']
-    aim = LokiAim.AimHelper(rear_m * 1000, n, 9, calibration)
+    aim = LokiAim.AimHelper(carriage_mm, n, 9, calibration)
     targets = []
     for b in range(9):
         for t in range(TU.getNumberOfTubes(b)):
@@ -58,7 +58,7 @@ def run(title, rear_m, n, geo_args, calibration=NOMINAL, straws=range(NSTRAWS)):
         f.write(','.join(map(str, targets)))
     sim = subprocess.run(['sb_g4geolokitests_simpixeltargets', '-lPL_Empty', f'-n{len(targets)}', '-j1',
                           'target_pixel_ids_file=targets.txt', 'particle=geantino',
-                          f'rear_detector_distance_mm={rear_m * 1000}', f'rear_detector_distance_m={rear_m}',
+                          f'aiming_detector_carriage_mm={carriage_mm}', f'detector_carriage_mm={carriage_mm}',
                           f'aiming_straw_pixel_number={n}', f'analysis_straw_pixel_number={n}'] + geo_args,
                          cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if not chk.check(sim.returncode == 0, f'simulation failed:\n{sim.stdout[-3000:]}'):
@@ -108,12 +108,12 @@ def run(title, rear_m, n, geo_args, calibration=NOMINAL, straws=range(NSTRAWS)):
         if shadowing[b]:
             print('      first absorber crossed: ' + ', '.join(f'{k} {v}' for k, v in sorted(shadowing[b].items())))
 
-run('LOKI, rear 5 m', 5.0, 256, [])
+run('LOKI, carriage 0 (rear 5 m)', 0.0, 256, [])
 CENTRE_STRAW = (NSTRAWS // 2,)
-run('LOKI, rear 10 m, beamstop', 10.0, 512, ['beamstop_id=3'], straws=CENTRE_STRAW)
-run('LOKI, rear 7.3 m, rear calibration mask', 7.3, 64, ['with_rear_calibration_mask=True'], straws=CENTRE_STRAW)
-run('LOKI SAM-606 bank calibration, rear 5 m', 5.0, 256, [], calibration='2026-September-SAM-606')
-run('LOKI SAM-606 bank calibration, rear 10 m, beamstop, rear calibration mask', 10.0, 64,
+run('LOKI, carriage 5000 mm (rear 10 m), beamstop', 5000.0, 512, ['beamstop_id=3'], straws=CENTRE_STRAW)
+run('LOKI, carriage 2300 mm (rear 7.3 m), rear calibration mask', 2300.0, 64, ['with_rear_calibration_mask=True'], straws=CENTRE_STRAW)
+run('LOKI SAM-606 bank calibration, carriage 0 (the 5 m position)', 0.0, 256, [], calibration='2026-September-SAM-606')
+run('LOKI SAM-606 bank calibration, carriage 5000 mm (the 10 m position), beamstop, rear calibration mask', 5000.0, 64,
     ['beamstop_id=3', 'with_rear_calibration_mask=True'], calibration='2026-September-SAM-606', straws=CENTRE_STRAW)
 
 chk.finish()

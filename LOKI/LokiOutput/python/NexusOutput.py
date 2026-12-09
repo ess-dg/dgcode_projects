@@ -11,7 +11,7 @@ DETECTION: detection files (detectionEvents.mcpl[.gz]) or directories that hold 
 their runana/). Several inputs (e.g. the jobs of one cluster run, each a part of the same McStas files, or the
 frontmid and the rear McStas outputs) are added up: their weights are rates of the same measurement. Independent
 repetitions of a whole simulation must be averaged instead: --scale 1/repetitions. They must have the same geometry
-(recorded in their headers: bank calibration, rear detector distance, pixels per straw = 512 for the LoKI files).
+(recorded in their headers: bank calibration, detector carriage, pixels per straw = 512 for the LoKI files).
 Weights: in n/s when MCPLGen divided them by the McStas initial_ray_count (simple-build-dgcode >= 2.1.0, recorded in
 the header), divided here otherwise (older runs, with the initial_ray_count of the header).
 
@@ -25,7 +25,8 @@ components), with:
   the log had at the start of the template run (its last entry not later than the template's start_time, else its
   first entry); alarm/connection/cue series emptied; min/max/average = that value. Empty NXlogs of transformations
   (e.g. detector_carriage/transformations/motion of the measured files) get the value of the `value` log of their
-  positioner. --carriage MM sets the detector carriage (its NXlogs) to another position;
+  positioner. The detector carriage (its NXlogs) is set to the detector_carriage_mm of the simulation (recorded in the
+  detection files, or --detector-carriage without them), so that the file has the simulated rear bank position;
 - the source at --source-distance (default 23.5 m, the McStas model) upstream of the sample (the measured files have
   the source at the origin), the sample at the origin (the McStas sample = the origin of the simulation);
 - the monitors with spectra at --monitor-z (else the template position);
@@ -56,6 +57,7 @@ import numpy as np
 
 import LokiOutput.NexusEvents as NE
 import LokiOutput.NexusGeometry as NG
+import LokiOutput.EmptyCarriageLogFix as EmptyCarriageLogFix
 
 NUMBER_OF_BANKS = 9
 MONITORS = [f'beam_monitor_m{i}' for i in range(5)]
@@ -119,7 +121,7 @@ def read_detections(paths, measurement_time_s, counting, rng, scale=1.0, unit_to
         if det.geometry is None:
             det.geometry = geometry
         elif geometry != det.geometry:
-            raise ValueError(f'{path}: another geometry than {files[0]} (bank calibration, rear detector distance or '
+            raise ValueError(f'{path}: another geometry than {files[0]} (bank calibration, detector carriage or '
                              'pixels per straw): only detection files of the same geometry can be added up')
         divisor, note = 1.0, 'weights in n/s (divided by MCPLGen)'
         if not meta.weights_divided:
@@ -383,29 +385,12 @@ def _start_ns(f):
     return iso_to_ns(_text(f['/entry/start_time'][()])) if '/entry/start_time' in f else 0
 
 
-def fill_empty_transformation_logs(f, out=print):
-    """Empty NXlogs of transformations: the value of the `value` NXlog of their positioner (else they stay empty: an
-    error if the reduction needs them)."""
-    filled = []
-    def visit(name, obj):
-        if isinstance(obj, h5py.Group) and nx_class(obj) == 'NXlog' and 'transformation_type' in obj.attrs:
-            if 'value' in obj and obj['value'].shape[0] == 0:
-                filled.append(obj.name)
-    f.visititems(visit)
-    for path in filled:
-        group = f[path]
-        parent = group.parent.parent if nx_class(group.parent) == 'NXtransformations' else group.parent
-        source = parent.get('value')
-        if isinstance(source, h5py.Group) and 'value' in source and source['value'].shape[0] == 1:
-            value, unit = float(source['value'][0]), _text(source['value'].attrs.get('units', ''))
-            set_log_value(group, value, unit, _start_ns(f))
-            out(f'  {path}: empty NXlog of a transformation: set to {value:g} {unit} (from {source.name})')
-        else:
-            out(f'  NOTE: {path}: empty NXlog of a transformation, no value for it (fine unless the reduction uses it)')
-
-
-def set_carriage(f, carriage_mm, out=print):
-    """Set the detector carriage position [mm]: all NXlogs of /entry/instrument/detector_carriage."""
+def set_carriage(f, carriage_mm, direction=None, out=print):
+    """Set the detector carriage position [mm]: all NXlogs of /entry/instrument/detector_carriage. With direction (the
+    carriage direction of the simulated geometry, a unit vector): a WARNING if the vector of such a transformation differs
+    from it (e.g. a template moving the carriage along the beam). The vector is kept: the carriage zero position of the
+    template belongs to it (the geometry check shows where bank 0 is); set the geometry of the template with
+    loki-nexus-set-geometry (loki-geometry), which sets both."""
     group = f.get(f'{INSTRUMENT}/detector_carriage')
     if group is None:
         raise ValueError('the file has no detector_carriage')
@@ -415,6 +400,18 @@ def set_carriage(f, carriage_mm, out=print):
     for log in logs:
         set_log_value(log, carriage_mm, 'mm', _start_ns(f))
     out(f'  detector carriage at {carriage_mm:g} mm: ' + ', '.join(log.name.split('detector_carriage/')[-1] for log in logs))
+    if direction is None:
+        return
+    direction = np.asarray(direction, dtype=np.float64)
+    for log in logs:
+        if 'transformation_type' not in log.attrs:
+            continue
+        vector = np.asarray(log.attrs.get('vector', [np.nan] * 3), np.float64)
+        if not np.abs(vector / np.linalg.norm(vector) - direction).max() <= 1e-6:  # (the direction of the vector)
+            out(f'  WARNING: {log.name}: the carriage vector of the template ({", ".join(f"{v:.10g}" for v in vector)}) is '
+                f'not the carriage direction of the simulated geometry ({", ".join(f"{v:.10g}" for v in direction)}): '
+                'bank 0 moves with the carriage as in the template (see the geometry check); loki-nexus-set-geometry '
+                '(loki-geometry) sets the geometry of the template')
 
 
 def carriage_mm(f):
@@ -575,9 +572,9 @@ def write(args, out=print):
     else:  # e.g. an empty beam run: monitors only (the beamstop absorbs the direct beam), empty detector event data
         out('No detection file: empty detector event data (monitors only)')
         det, T = Detections(), args.time
-        det.geometry = NG.given_geometry(args.rear_detector_distance if args.rear_detector_distance is not None else 5.0,
+        det.geometry = NG.given_geometry(args.detector_carriage if args.detector_carriage is not None else 0.0,
                                          args.bank_calibration, args.pixels_per_straw)
-        if args.rear_detector_distance is None:
+        if args.detector_carriage is None:
             args.no_geometry_check = True  # the bank pixel ids do not depend on it, the positions do
     n_pulses = NE.number_of_pulses(T)
     geometry = det.geometry
@@ -651,14 +648,15 @@ def write(args, out=print):
                 out(f'  dropped {len(copy.dropped)} NXuser group(s) of the template (--keep-users keeps them)')
             multi = [p for p, n, _ in copy.logs if n and n > 1]
             out(f'  {len(copy.logs)} NXlogs reduced to one entry at the run start ({len(multi)} had several entries)')
-            fill_empty_transformation_logs(f, out)
+            EmptyCarriageLogFix.fill_empty_transformation_logs(f, out)  # (a workaround, see the module)
         else:
             write_minimal_structure(f, helper, pixels, simulated, out)
         entry = f['/entry']
-        if args.carriage is not None:
-            set_carriage(f, args.carriage, out)
+        if template is not None and (args.inputs or args.detector_carriage is not None):  # the simulated carriage
+            set_carriage(f, geometry['detector_carriage_mm'], helper.getCarriageDirection(), out)
         elif template is not None:
-            out(f'  detector carriage: {carriage_mm(f)} mm (from the template; --carriage sets another value)')
+            out(f'  detector carriage: {carriage_mm(f)} mm (from the template: no simulated carriage without detection '
+                'files and --detector-carriage)')
         set_source(f, args.source_distance, out)
         check_sample(f, out)
         for name, z in args.monitor_z.items():
@@ -742,7 +740,7 @@ def write(args, out=print):
             detector_carriage_mm=carriage_mm(f) if carriage_mm(f) is not None else np.nan,
             pixel_positions=args.pixel_positions if template is not None else 'simulation',
             bank_calibration=geometry['bank_calibration'], bank_calibration_text=geometry['bank_calibration_text'],
-            rear_detector_distance_m=geometry['rear_detector_distance_m'], pixels_per_straw=pixels,
+            pixels_per_straw=pixels,
             all_pulses=bool(args.all_pulses),
             **{f'total_{k}': v for k, v in totals.items()},
             **{k: v for k, v in args.attributes.items()})
@@ -799,8 +797,6 @@ def build_parser():
                    help='time unit of the monitor files (s, ms, us; default: from the xlabel of the header)')
     p.add_argument('--source-distance', type=float, default=DEFAULT_SOURCE_DISTANCE_M, metavar='M',
                    help=f'source to sample distance [m] (default {DEFAULT_SOURCE_DISTANCE_M:g}, the McStas model)')
-    p.add_argument('--carriage', type=float, default=None, metavar='MM',
-                   help='detector carriage position [mm] (default: the template value)')
     p.add_argument('--pixel-positions', choices=('template', 'simulation'), default='template',
                    help='bank pixel positions: those of the template (default), or the simulated pixel centres')
     p.add_argument('--start-time', default=None, metavar='ISO',
@@ -813,8 +809,9 @@ def build_parser():
     p.add_argument('--title', default=None, help='/entry/title (default: dgcode LOKI simulation (OUT))')
     import G4GeoLoki.LokiAimHelper as LokiAim
     g = p.add_argument_group('the simulated geometry without detection files (else recorded in their headers)')
-    g.add_argument('--rear-detector-distance', type=float, default=None, metavar='M',
-                   help='rear_detector_distance_m (for the geometry check and --pixel-positions simulation)')
+    g.add_argument('--detector-carriage', type=float, default=None, metavar='MM',
+                   help='detector_carriage_mm (the rear bank position: for the file, the geometry check and '
+                        '--pixel-positions simulation)')
     g.add_argument('--bank-calibration', default=LokiAim.DEFAULT_BANK_CALIBRATION, metavar='NAME',
                    help=f'bank_calibration (default {LokiAim.DEFAULT_BANK_CALIBRATION})')
     g.add_argument('--pixels-per-straw', type=int, default=512, help='pixels per straw (default 512, as the LoKI files)')
@@ -829,10 +826,10 @@ def main(argv=None):
     args.inputs = [i for i in args.inputs if not _is_attribute(i)]
     if not args.inputs and args.time is None:
         parser.error('without detection files, give the measurement time (-T SECONDS)')
-    if args.inputs and (args.rear_detector_distance is not None):
-        parser.error('--rear-detector-distance: only without detection files (their headers record the geometry)')
-    if not args.inputs and args.rear_detector_distance is None and (args.no_template or args.pixel_positions == 'simulation'):
-        parser.error('without detection files, the simulated pixel positions need --rear-detector-distance')
+    if args.inputs and (args.detector_carriage is not None):
+        parser.error('--detector-carriage: only without detection files (their headers record the geometry)')
+    if not args.inputs and args.detector_carriage is None and (args.no_template or args.pixel_positions == 'simulation'):
+        parser.error('without detection files, the simulated pixel positions need --detector-carriage')
     if args.counting == 'poisson' and args.time is None:
         parser.error('poisson counting needs the measurement time (-T SECONDS)')
     try:

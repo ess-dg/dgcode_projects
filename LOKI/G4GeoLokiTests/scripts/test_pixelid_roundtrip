@@ -15,7 +15,7 @@
 #     straw, in two directions) map to the same pixel.
 # Displacements beyond the ends of the straw give the end pixel of the straw (the
 # pixel index is clamped to the straw: never an id of the neighbouring straw or bank).
-# Done for rear 5 m / 256 pixels per straw (all straws) and 10 m / 512 pixels
+# Done for the detector carriage at 0 (rear bank at 5 m) / 256 pixels per straw (all straws) and 5000 mm (10 m) / 512 pixels
 # (all straws, fewer pixels per straw).
 
 import G4GeoLoki.LokiAimHelper as LokiAim
@@ -24,10 +24,10 @@ from G4GeoLokiTests.testhelpers import NBANKS, NSTRAWS, Checker, straw_axis_dir,
 
 chk = Checker()
 
-def run(rear_mm, N, inStrawList, perp):
-    aim = LokiAim.AimHelper(rear_mm, N)
-    pc = TU.PixelCalc(rear_mm, N, NBANKS)
-    print(f'--- rear={rear_mm/1000} m, {N} pixels/straw, total pixels={pc.getTotalNumberOfPixels()}')
+def run(carriage_mm, N, inStrawList, perp):
+    aim = LokiAim.AimHelper(carriage_mm, N)
+    pc = TU.PixelCalc(carriage_mm, N, NBANKS)
+    print(f'--- detector carriage {carriage_mm:g} mm, {N} pixels/straw, total pixels={pc.getTotalNumberOfPixels()}')
     for b in range(NBANKS):
         ncheck0 = chk.nchecks
         endspill = set()
@@ -56,7 +56,7 @@ def run(rear_mm, N, inStrawList, perp):
         print(f'  bank {b}: {chk.nchecks - ncheck0} checks done,'
               f' local pixel index returned beyond the straw ends: {sorted(endspill)}')
 
-run(5000.0, 256, lambda N: (0, 1, N // 2, N - 1), True)
-run(10000.0, 512, lambda N: (0, N - 1), False)
+run(0.0, 256, lambda N: (0, 1, N // 2, N - 1), True)
+run(5000.0, 512, lambda N: (0, N - 1), False)
 
 chk.finish()
