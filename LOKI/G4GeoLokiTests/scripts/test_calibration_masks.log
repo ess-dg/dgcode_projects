@@ -1,0 +1,22 @@
+1. calibration_masks="1:8;3:8;4:7"
+  GeoBCSBanks: calibration mask of bank 1 (rear-plate design, from photos): face 526.23 x 996 mm, 8 slits of 7 mm every 110.222 mm, 8 mm in front of the tubes
+  GeoBCSBanks: calibration mask of bank 3 (rear-plate design, from photos): face 526.23 x 996 mm, 8 slits of 7 mm every 110.222 mm, 8 mm in front of the tubes
+  GeoBCSBanks: calibration mask of bank 4 (rear-plate design, from photos): face 383.5 x 496 mm, 7 slits of 7 mm every 61.5 mm, 8 mm in front of the tubes
+  bank 1: 1 plate, 9 paint strips on a line along the tubes; inner spacing 110.2222 mm = (straw - 8 mm) / 9; symmetric about the plate centre: True
+  bank 3: 1 plate, 9 paint strips on a line along the tubes; inner spacing 110.2222 mm = (straw - 8 mm) / 9; symmetric about the plate centre: True
+  bank 4: 1 plate, 8 paint strips on a line along the tubes; inner spacing 61.5000 mm = (straw - 8 mm) / 8; symmetric about the plate centre: True
+  dense check: 0 overlaps, 0 volumes outside their bank
+2. calibration_masks="1:8:900:20" (size across the tubes 900 mm, 20 mm in front of the tubes)
+  GeoBCSBanks: calibration mask of bank 1 (rear-plate design, from photos): face 900 x 996 mm, 8 slits of 7 mm every 110.222 mm, 20 mm in front of the tubes
+3. Invalid values are rejected (the geometry stops; in a subprocess)
+  '0:8': rejected: ERROR: calibration_masks: '0:8': bank 0 has its own plate (with_rear_calibration_mask) (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '9:8': rejected: ERROR: calibration_masks: '9:8': bank 9 is not one of the banks 1-8 (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1:8;1:7': rejected: ERROR: calibration_masks: '1:7': bank 1 is given twice (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1:0': rejected: ERROR: calibration_masks: '1:0': the number of slits must be at least 1 (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1:x': rejected: ERROR: calibration_masks: '1:x': 'x' is not a number (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1': rejected: ERROR: calibration_masks: '1': 2 to 4 fields (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1:8:-5': rejected: ERROR: calibration_masks: '1:8:-5': the size across the tubes must be positive (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1:8:900:0': rejected: ERROR: calibration_masks: '1:8:900:0': the gap must be positive (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  '1:8:900:20:3': rejected: ERROR: calibration_masks: '1:8:900:20:3': 2 to 4 fields (expected bank:number_of_slits[:across_mm[:gap_mm]])
+  'x:8': rejected: ERROR: calibration_masks: 'x:8': 'x' is not a number (expected bank:number_of_slits[:across_mm[:gap_mm]])
+checks performed: 32, failures: 0

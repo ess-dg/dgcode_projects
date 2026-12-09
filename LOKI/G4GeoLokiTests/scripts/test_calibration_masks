@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+
+# The calibration masks of the banks 1-8 (geometry parameter calibration_masks, "bank:number_of_slits[:across_mm[:gap_mm]];..."):
+#  1. "1:8;3:8;4:7" builds one plate and number_of_slits + 1 paint strips on the banks 1, 3 and 4 only. The slits divide the
+#     painted length (straw length - 8 mm) into number_of_slits + 1 equal intervals: the inner strips are one interval apart
+#     along the tubes and the strips are symmetric about the plate centre. No overlaps (dense check), nothing outside its bank.
+#  2. The optional size across the tubes and gap to the tubes are accepted.
+#  3. Invalid values are rejected by the geometry with a message (bank 0, a bank >= 9, a bank given twice, no slits, a
+#     non-number, a missing number of slits, a non-positive size or gap, too many fields).
+
+import os
+import subprocess
+import sys
+import numpy as np
+import G4GeoLoki.GeoBCSBanks as GEO
+import G4GeoLokiTests.TestUtils as TU
+from G4GeoLokiTests.testhelpers import Checker, captured_fd_output
+
+chk = Checker()
+NOMINAL = 'nominal-geant4-geometry'
+SLITS = {1: 8, 3: 8, 4: 7}
+SLIT_WIDTH = 7.0  # [mm] the default calibration_slit_width_mm
+
+def build(masks):
+    geo = GEO.create()
+    geo.bank_calibration = NOMINAL
+    geo.calibration_masks = masks
+    with captured_fd_output() as lines:
+        TU.construct_world(geo)
+    return lines
+
+print('1. calibration_masks="1:8;3:8;4:7"')
+lines = build(';'.join(f'{b}:{n}' for b, n in SLITS.items()))
+for line in lines:
+    if 'calibration mask of bank' in line:
+        print('  ' + line.strip())
+tree = TU.world_tree()
+for b in range(1, 9):
+    plates = [t for depth, name, copy, lv, t, rows in tree if name == f'CalibPlate-{b}-photo']
+    strips = {int(name.rsplit('.', 1)[1]): np.array(t) for depth, name, copy, lv, t, rows in tree
+              if name.startswith(f'CalibPaint-{b}-photo.')}
+    if b not in SLITS:
+        chk.check(not plates and not strips, f'bank {b}: a mask that was not asked for')
+        continue
+    n = SLITS[b]
+    chk.check(len(plates) == 1 and sorted(strips) == list(range(n + 1)), f'bank {b}: {len(plates)} plates, strips {sorted(strips)}')
+    centres = np.array([strips[k] for k in range(n + 1)])
+    along = (centres[-1] - centres[0]) / np.linalg.norm(centres[-1] - centres[0])
+    s = (centres - centres[0]) @ along
+    off_axis = np.abs((centres - centres[0]) - np.outer(s, along)).max()
+    pitch = (TU.getStrawLengthByBankId(b) - 8.0) / (n + 1)  # [mm] the painted length divided into n + 1 intervals
+    inner = np.diff(s[1:-1])
+    plate = (np.array(plates[0]) - centres[0]) @ along
+    symmetric = np.abs((s - plate) + (s[::-1] - plate)).max()
+    chk.check(off_axis < 1e-6, f'bank {b}: the strips are not on a line along the tubes ({off_axis} mm)')
+    chk.check(np.abs(inner - pitch).max() < 1e-6, f'bank {b}: inner strip spacing {inner} mm, expected {pitch} mm')
+    chk.check(symmetric < 1e-6, f'bank {b}: the strips are not symmetric about the plate centre ({symmetric} mm)')
+    # the outer strips end at the painted length: centre of strip 0 at -P/2 + (pitch - slit/2)/2 from the plate centre
+    first = -(TU.getStrawLengthByBankId(b) - 8.0) / 2 + (pitch - SLIT_WIDTH / 2) / 2
+    chk.check(abs((s[0] - plate) - first) < 1e-6, f'bank {b}: the first strip centre is at {s[0] - plate} mm, expected {first} mm')
+    print(f'  bank {b}: 1 plate, {n + 1} paint strips on a line along the tubes; inner spacing {inner.mean():.4f} mm '
+          f'= (straw - 8 mm) / {n + 1}; symmetric about the plate centre: {symmetric < 1e-6}')
+overlaps = TU.dense_world_overlaps(200000, 1e-6)
+outside = TU.dense_bank_containment(50000, 1e-6)
+chk.check(not overlaps and not outside, f'overlaps {overlaps[:3]}, outside the bank {outside[:3]}')
+print(f'  dense check: {len(overlaps)} overlaps, {len(outside)} volumes outside their bank')
+
+print('2. calibration_masks="1:8:900:20" (size across the tubes 900 mm, 20 mm in front of the tubes)')
+lines = build('1:8:900:20')
+shown = [line.strip() for line in lines if 'calibration mask of bank' in line]
+chk.check(len(shown) == 1 and 'face 900 x' in shown[0] and '20 mm in front of the tubes' in shown[0], f'{shown}')
+print('  ' + (shown[0] if shown else 'NO MASK'))
+
+print('3. Invalid values are rejected (the geometry stops; in a subprocess)')
+for value in ['0:8', '9:8', '1:8;1:7', '1:0', '1:x', '1', '1:8:-5', '1:8:900:0', '1:8:900:20:3', 'x:8']:
+    code = ('import G4GeoLoki.GeoBCSBanks as GEO, G4GeoLokiTests.TestUtils as TU\n'
+            f'geo = GEO.create()\ngeo.bank_calibration = {NOMINAL!r}\ngeo.calibration_masks = {value!r}\n'
+            'TU.construct_world(geo)\n')
+    result = subprocess.run([sys.executable, '-c', code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    message = [line for line in result.stdout.splitlines() if line.startswith('ERROR: calibration_masks')]
+    chk.check(result.returncode != 0 and message, f'{value!r}: not rejected (exit code {result.returncode}: {result.stdout[-400:]})')
+    print(f'  {value!r}: rejected: {message[0].strip() if message else "NO"}')
+
+chk.finish()

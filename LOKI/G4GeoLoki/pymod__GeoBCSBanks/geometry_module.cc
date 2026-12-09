@@ -19,6 +19,7 @@
 #include <string>
 #include <cassert>
 #include <set>
+#include <map>
 #include <vector>
 #include <sstream>
 
@@ -59,6 +60,7 @@ private:
   // an id listed for the bank in a parameter of the format "bank:id,id;bank:..."
   bool isListed(const std::string& parameter, int bankId, int id);
   void placeRearCalibrationMask(G4LogicalVolume* lvBank);
+  void placeCalibrationMask(G4LogicalVolume* lvBank, int bankId, int nSlits, double across, double gapOverride);
   void placeAbsorberPlatesInBank(G4LogicalVolume* lvBank, int bankId);
   void placeAbsorberPlateOnPack(G4LogicalVolume* lvBank, const AbsorberItem& plate, const std::array<double,3>& p1,
                                 const std::array<double,3>& p2, double side);
@@ -75,6 +77,72 @@ SBLDPY_MODULE( _GeoBCSBanks ) { G4Interfaces::geoToPy<GeoBCS>( m ); }
 
 namespace {
   const double absorberClearance = 0.5 * Units::mm;  // between an absorber in the world and the bank volume
+
+  // the non-empty items of a list separated by sep
+  std::vector<std::string> splitList(const std::string& text, char sep) {
+    std::vector<std::string> out;
+    std::stringstream items(text);
+    std::string item;
+    while (std::getline(items, item, sep))
+      if (!item.empty())
+        out.push_back(item);
+    return out;
+  }
+
+  // calibration_masks: "bank:number_of_slits[:across_mm[:gap_mm]];..." -> {bank: (slits, across [mm], gap [mm])}
+  // (across or gap -1 internally when not given: the default). Banks 1-8 (bank 0 has its own plate,
+  // with_rear_calibration_mask), each once; a whole number of at least one slit; a positive across and gap
+  // (std::runtime_error otherwise)
+  struct CalibrationMaskItem { int slits; double acrossMm; double gapMm; };
+  std::map<int, CalibrationMaskItem> parseCalibrationMasks(const std::string& text) {
+    auto fail = [&](const std::string& item, const std::string& why) {
+      throw std::runtime_error("calibration_masks: '" + item + "': " + why + " (expected bank:number_of_slits[:across_mm[:gap_mm]])");
+    };
+    auto number = [&](const std::string& item, const std::string& field, bool integer) {
+      std::size_t used = 0;
+      double value = 0;
+      try {
+        value = integer ? double(std::stoi(field, &used)) : std::stod(field, &used);
+      }
+      catch (const std::exception&) {
+        fail(item, "'" + field + "' is not a number");
+      }
+      if (used != field.size() || !std::isfinite(value))
+        fail(item, "'" + field + "' is not a number");
+      return value;
+    };
+    std::map<int, CalibrationMaskItem> masks;
+    for (const auto& item : splitList(text, ';')) {
+      std::vector<std::string> f;
+      std::stringstream fs(item);
+      for (std::string x; std::getline(fs, x, ':');)
+        f.push_back(x);
+      if (f.size() < 2 || f.size() > 4)
+        fail(item, "2 to 4 fields");
+      const int bank = int(number(item, f[0], true));
+      if (bank == 0)
+        fail(item, "bank 0 has its own plate (with_rear_calibration_mask)");
+      if (bank < 1 || bank > 8)
+        fail(item, "bank " + f[0] + " is not one of the banks 1-8");
+      if (masks.count(bank))
+        fail(item, "bank " + f[0] + " is given twice");
+      CalibrationMaskItem mask{int(number(item, f[1], true)), -1.0, -1.0};
+      if (mask.slits < 1)
+        fail(item, "the number of slits must be at least 1");
+      if (f.size() > 2 && !f[2].empty()) {
+        mask.acrossMm = number(item, f[2], false);
+        if (!(mask.acrossMm > 0))
+          fail(item, "the size across the tubes must be positive");
+      }
+      if (f.size() > 3 && !f[3].empty()) {
+        mask.gapMm = number(item, f[3], false);
+        if (!(mask.gapMm > 0))
+          fail(item, "the gap must be positive");
+      }
+      masks[bank] = mask;
+    }
+    return masks;
+  }
 
   // the banks of a bank list parameter: "all", "none" (or empty), or comma separated ids and ranges, e.g. "0,5-8"
   std::set<int> parseBankList(const std::string& text) {
@@ -182,6 +250,13 @@ GeoBCS::GeoBCS()
   // 50% polyurethane varnish (approximated as C25H42N2O6, 1.2 g/cm3) + 50% Gd2O3 (7.41 g/cm3) by weight
   addParameterString("calibration_paint_material", "solid::Gd10C100H167N8O39/2.07gcm3");
   addParameterString("calibration_plate_material", "G4_Al");
+  // calibration masks of the other banks (November 2026 detector test, no drawings yet): plates like the rear one (same
+  // sheet, paint, gap, lips), sized to the bank: "bank:number_of_slits;..." e.g. "1:8;3:8;4:7"; the slits (width
+  // calibration_slit_width_mm) divide the painted length into number_of_slits + 1 equal intervals (from the photos);
+  // optional "bank:number_of_slits:across_mm:gap_mm": the plate size across the tubes (default: bank height - 64 mm) and
+  // the gap to the tubes (default calibration_plate_gap_mm, as the rear plate)
+  addParameterString("calibration_masks", "");
+  addParameterDouble("calibration_slit_width_mm", 7.0, 0.1, 50.0);
   // the B4C masks of the banks (the rectangular masks of each bank and the triangular masks of banks 5 and 7; not the
   // beamstop): "all" (the design), "none", or a bank list as above
   addParameterString("boron_mask_banks", "all");
@@ -386,6 +461,14 @@ G4LogicalVolume *GeoBCS::createBankLV(int bankId){
 
   if (bankId == 0 && getParameterBoolean("with_rear_calibration_mask"))
     placeRearCalibrationMask(lv_bank);
+  {
+    const auto masks = parseCalibrationMasks(getParameterString("calibration_masks"));
+    const auto mask = masks.find(bankId);
+    if (mask != masks.end())
+      placeCalibrationMask(lv_bank, bankId, mask->second.slits,
+                           mask->second.acrossMm > 0 ? mask->second.acrossMm * Units::mm : -1.0,
+                           mask->second.gapMm > 0 ? mask->second.gapMm * Units::mm : -1.0);
+  }
   placeAbsorberPlatesInBank(lv_bank, bankId);
   placeAbsorberStripsInBank(lv_bank, bankId);
 
@@ -455,6 +538,52 @@ void GeoBCS::placeRearCalibrationMask(G4LogicalVolume* lvBank) {
   printf("GeoBCSBanks: rear calibration mask SI-7615-993: 2 mm %s sheet %g mm in front of the tubes, %g mm %s paint, "
          "slits 6 mm at +-50..+-450 mm\n", getParameterString("calibration_plate_material").c_str(), gap / Units::mm,
          paintThickness / Units::mm, getParameterString("calibration_paint_material").c_str());
+}
+
+// A CALIBRATION MASK of another bank (November 2026; no drawing): the rear plate design (CalibMasks::RearPlate: 2 mm
+// sheet, Gd2O3 paint, the same gap to the tubes, lips 2 mm at each tube end of the face) sized to the bank: the face
+// 4 mm shorter than the straws along the tubes, the paint 8 mm shorter; across the tubes the bank height - 64 mm (as
+// 1806 -> 1742 mm for the rear bank); centred on the packs. nSlits slits of calibration_slit_width_mm divide the painted
+// length into nSlits + 1 equal intervals (the photos of banks 1, 3, 4). Bank frame: x = depth, y = across, z = along.
+void GeoBCS::placeCalibrationMask(G4LogicalVolume* lvBank, int bankId, int nSlits, double across, double gapOverride) {
+  if (bankId == 0)
+    throw std::runtime_error("calibration_masks: bank 0 has its own plate (with_rear_calibration_mask)");
+  const double tubeFront = BcsBanks::getTubeFrontPositionInBankFrame(bankId);
+  const double gap = gapOverride > 0 ? gapOverride : getParameterDouble("calibration_plate_gap_mm") * Units::mm;
+  const double plateThickness = CalibMasks::RearPlate::thickness * Units::mm;
+  const double straw = BcsBanks::getStrawLengthByBankId(bankId);
+  const double faceAlong = straw - 4.0 * Units::mm, painted = straw - 8.0 * Units::mm;
+  const double faceAcross = across > 0 ? across : 2.0 * banks->getBankHalfSizeInBankFrame(bankId)[1] - 64.0 * Units::mm;
+  // centre of the packs (across and along the tubes)
+  double yc = 0, zc = 0;
+  const int np = BcsBanks::getNumberOfPacksByBankId(bankId);
+  for (int k = 0; k < np; ++k) {
+    const auto pp = banks->getPackPositionInBankFrame(bankId, k);
+    yc += pp[1] / np;
+    zc += pp[2] / np;
+  }
+  const double slit = getParameterDouble("calibration_slit_width_mm") * Units::mm;
+  const double paintThickness = getParameterDouble("calibration_paint_thickness_mm") * Units::mm;
+  const double plateX = tubeFront - gap - 0.5 * plateThickness;
+  const std::string tag = std::to_string(bankId) + "-photo";
+  place(new G4Box("CalibPlate-" + tag, 0.5 * plateThickness, 0.5 * faceAcross, 0.5 * faceAlong),
+        getParameterMaterial("calibration_plate_material"), plateX, yc, zc, lvBank, G4Colour(0.75, 0.75, 0.75), -5, 0,
+        new G4RotationMatrix());
+  if (paintThickness > 0) {
+    const double paintX = plateX - 0.5 * plateThickness - 0.5 * paintThickness;
+    auto paintMaterial = getParameterMaterial("calibration_paint_material");
+    const double pitch = painted / (nSlits + 1);
+    double start = -0.5 * painted;
+    for (int k = 0; k <= nSlits; ++k) {  // paint strip k between slit k-1 and slit k (slit centres at -painted/2 + k*pitch)
+      const double end = (k < nSlits) ? -0.5 * painted + (k + 1) * pitch - 0.5 * slit : 0.5 * painted;
+      place(new G4Box("CalibPaint-" + tag + "." + std::to_string(k), 0.5 * paintThickness, 0.5 * faceAcross, 0.5 * (end - start)),
+            paintMaterial, paintX, yc, zc + 0.5 * (start + end), lvBank, DARKPURPLE, -5, 0, new G4RotationMatrix());
+      start = end + slit;
+    }
+  }
+  printf("GeoBCSBanks: calibration mask of bank %d (rear-plate design, from photos): face %g x %g mm, %d slits of %g mm every %g mm, "
+         "%g mm in front of the tubes\n", bankId, faceAcross / Units::mm, faceAlong / Units::mm, nSlits, slit / Units::mm,
+         painted / (nSlits + 1) / Units::mm, gap / Units::mm);
 }
 
 // Absorber plates inside the bank volume, see absorber_plates (bank frame: x = depth, y = across the tubes)
@@ -786,6 +915,7 @@ bool GeoBCS::validateParameters() {
     parseBankList(getParameterString("boron_mask_banks"));
     parseAbsorberStrips(getParameterString("absorber_strips"));
     parseAbsorberPlates(getParameterString("absorber_plates"));
+    parseCalibrationMasks(getParameterString("calibration_masks"));
   }
   catch (const std::exception& error) {
     printf("ERROR: %s\n", error.what());
