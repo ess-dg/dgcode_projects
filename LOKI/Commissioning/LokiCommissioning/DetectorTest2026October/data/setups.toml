@@ -143,6 +143,9 @@ z_meters = "1.74"
 [setups.H]
 runs = [365]
 description = "source back in front of the rear bank (as in setup E)"
-x_meters = "0.0"
+# x and z from the slit images of run 365 (2026-11-11): the direct line of sight through the rear calibration mask for a
+# grid of source positions, scored by the consistency of the measured slit peaks of layers 0-2 under one readout response
+# per straw id; best 5 cm towards -x and 5 cm further from the mask than the nominal position of setup E (0, -0.365, 9.7654).
+x_meters = "-0.05"
 y_meters = "-0.365"
-z_meters = "9.7654"
+z_meters = "9.7154"
