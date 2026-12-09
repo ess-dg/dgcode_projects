@@ -357,6 +357,8 @@ SBLDPY_MODULE( _TestUtils )
   m.def("getVerticalTubeOffset", []( I tube ) { return BcsPack::getVerticalTubeOffset( tube ); }, { "inPackTubeId" });
   m.def("getStrawPositionX", []( I straw ) { return BcsTube::getStrawPositionX( straw ); }, { "strawId" });
   m.def("getStrawPositionY", []( I straw ) { return BcsTube::getStrawPositionY( straw ); }, { "strawId" });
+  m.def("getLokiStrawPositionX", []( I straw ) { return BcsTube::getLokiStrawPositionX( straw ); }, { "strawId" });
+  m.def("getLokiStrawPositionY", []( I straw ) { return BcsTube::getLokiStrawPositionY( straw ); }, { "strawId" });
   m.def("getTubeOuterRadius", &BcsTube::getTubeOuterRadius);
   m.def("getStrawInnerRadius", &BcsTube::getStrawInnerRadius);
 }

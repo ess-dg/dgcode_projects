@@ -1,7 +1,7 @@
 Used parameters: straw_pixel_number=256 rear_detector_distance_m=5.0 nominal_source_sample_distance_meters=23.6 bank_calibration=2026-September-SAM-606
 
 Pixel number: 401408 (according to the Geant4 geometry. It corresponds to the pixelID 401409 in the ICD.)
-Pixel centre position [m] X: 0.4963 Y: 0.7105 Z: 26.4941
+Pixel centre position [m] X: 0.4963 Y: 0.7097 Z: 26.5096
 Bank id: 1
 Pack id: 7
 Tube id: 0
@@ -10,7 +10,7 @@ InStraw id: 0
 Used parameters: straw_pixel_number=256 rear_detector_distance_m=5.0 nominal_source_sample_distance_meters=0.0 bank_calibration=nominal-geant4-geometry
 
 Pixel number: 401408 (according to the Geant4 geometry. It corresponds to the pixelID 401409 in the ICD.)
-Pixel centre position [mm] X: 498.046875 Y: 710.623697 Z: 2891.566258
+Pixel centre position [mm] X: 498.046875 Y: 709.880036 Z: 2907.048408
 Bank id: 1
 Pack id: 7
 Tube id: 0
@@ -19,7 +19,7 @@ InStraw id: 0
 Used parameters: straw_pixel_number=2 rear_detector_distance_m=10.0 nominal_source_sample_distance_meters=0.0 bank_calibration=2026-September-SAM-606
 
 Pixel number: 0 (according to the Geant4 geometry. It corresponds to the pixelID 1 in the ICD.)
-Pixel centre position [m] X: 0.2467 Y: 0.7806 Z: 10.0037
+Pixel centre position [m] X: 0.2467 Y: 0.7829 Z: 10.0190
 Bank id: 0
 Pack id: 0
 Tube id: 0
@@ -28,7 +28,7 @@ InStraw id: 0
 Used parameters: straw_pixel_number=1 rear_detector_distance_m=5.0 nominal_source_sample_distance_meters=0.0 bank_calibration=nominal-geant4-geometry
 
 Pixel number: 6271 (according to the Geant4 geometry. It corresponds to the pixelID 6272 in the ICD.)
-Pixel centre position [m] X: -1.1874 Y: 0.0500 Z: 1.5984
+Pixel centre position [m] X: -1.1869 Y: 0.0500 Z: 1.5829
 Bank id: 8
 Pack id: 15
 Tube id: 127

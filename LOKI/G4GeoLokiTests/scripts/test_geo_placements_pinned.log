@@ -1,6 +1,6 @@
 ====================================================================================================
-nominal, rear 10 m, beamstop 3, rear calibration mask: 21377 volumes, sha256 of the placements 8be52ac24c918e2a2c5f9790608755b1bd0d5a8b2c14fdb4337676a1156796a9
-  50176 AimHelper pixel centres (8 per straw), sha256 ddd419873a2cb875868840186b72296d41e3862a0448b1fede9a40aca80b73cd
+nominal, rear 10 m, beamstop 3, rear calibration mask: 21377 volumes, sha256 of the placements ad6a624090ded76c97ff7bb4a2b0151fea6486cb425d41794b2b86ff7e628c36
+  50176 AimHelper pixel centres (8 per straw), sha256 e88ae0675712e59e35bc9728c11bf509abb4bdbc3b729b19327ad5624624a6b4
 World:0 [World] pos (0.000000 0.000000 0.000000) rot (1.000000000 0.000000000 0.000000000 0.000000000 1.000000000 0.000000000 0.000000000 0.000000000 1.000000000)
   Bank:0 [Bank] pos (0.000000 -7.027077 10091.006154) rot (0.000000000 0.000000000 -1.000000000 0.000000000 1.000000000 0.000000000 1.000000000 0.000000000 0.000000000)
     EmptyPackBox:-2 [EmptyPackBox] pos (0.000000 788.442457 10103.195148) rot (0.000000000 0.000000000 -1.000000000 0.232596722 0.972573270 0.000000000 0.972573270 -0.232596722 0.000000000)
@@ -211,8 +211,8 @@ World:0 [World] pos (0.000000 0.000000 0.000000) rot (1.000000000 0.000000000 0.
   BoronMask-triangular-7-SI-7615-693:-5 [BoronMask-triangular-7-SI-7615-693] pos (817.500000 -731.258160 1093.144012) rot (1.000000000 0.000000000 0.000000000 0.000000000 0.953716951 -0.300705800 0.000000000 0.300705800 0.953716951)
   BoronMask-triangular-7-SI-7615-694:-5 [BoronMask-triangular-7-SI-7615-694] pos (-977.500000 -683.581849 1108.176295) rot (1.000000000 0.000000000 0.000000000 0.000000000 0.953716951 -0.300705800 0.000000000 0.300705800 0.953716951)
 ====================================================================================================
-2026-September-SAM-606, rear 10 m, beamstop 3, rear calibration mask: 21377 volumes, sha256 of the placements 291e72058718dadd24d2214dd8eb66bd575ff80adb5f613bc70ada88a9abfd3d
-  50176 AimHelper pixel centres (8 per straw), sha256 8f597e1a64baa6387def48d202d54f88e4a6b09a4e15241a8818b125f9cc3c86
+2026-September-SAM-606, rear 10 m, beamstop 3, rear calibration mask: 21377 volumes, sha256 of the placements af42042660759dfe3cc19c85549d2b55c2c315cbf8f3974105288e9c6ccabca2
+  50176 AimHelper pixel centres (8 per straw), sha256 0d32db10db6d68ebfb0a10394922391b04a60964ba15d9fefdbede2aee46ff5a
 World:0 [World] pos (0.000000 0.000000 0.000000) rot (1.000000000 0.000000000 0.000000000 0.000000000 1.000000000 0.000000000 0.000000000 0.000000000 1.000000000)
   Bank:0 [Bank] pos (-2.617230 -6.354601 10091.016237) rot (0.000978150 -0.000736435 -0.999999250 0.001455400 0.999998671 -0.000735011 0.999998463 -0.001454680 0.000979220)
     EmptyPackBox:-2 [EmptyPackBox] pos (-3.191119 789.131615 10102.048058) rot (0.000780030 -0.000943752 -0.999999250 0.234011897 0.972233455 -0.000735011 0.972233420 -0.234011148 0.000979220)
@@ -423,8 +423,8 @@ World:0 [World] pos (0.000000 0.000000 0.000000) rot (1.000000000 0.000000000 0.
   BoronMask-triangular-7-SI-7615-693:-5 [BoronMask-triangular-7-SI-7615-693] pos (825.542378 -734.170195 1074.812023) rot (0.999995695 -0.001217840 0.002669621 0.001949138 0.955770459 -0.294107174 -0.002193369 0.294111111 0.955768718)
   BoronMask-triangular-7-SI-7615-694:-5 [BoronMask-triangular-7-SI-7615-694] pos (-969.510774 -689.889932 1093.451736) rot (0.999995695 -0.001217840 0.002669621 0.001949138 0.955770459 -0.294107174 -0.002193369 0.294111111 0.955768718)
 ====================================================================================================
-nominal, defaults: 21364 volumes, sha256 of the placements 1a0c1878bd343df7f98085192c8d83311ca2631064cf3cf9598cd582ad13d4c9
-  50176 AimHelper pixel centres (8 per straw), sha256 69ebd2f8cf1f12db74044bda4e4c09820b8dd34132403e84489f8f7c6e871dbc
+nominal, defaults: 21364 volumes, sha256 of the placements 90a06910c3a5d0e976e90f4618efabf957e7c3ca2feb9ee879bc2396a46e1030
+  50176 AimHelper pixel centres (8 per straw), sha256 c0e1be766ed9ecd5ab09846144c88d3affc78524157bd5bce463f94780580417
 ====================================================================================================
-2026-September-SAM-606, defaults: 21364 volumes, sha256 of the placements 0ecec2a06cb59f4c6a16860a5b20e6a005da0a2aa223611710a732e897c14754
-  50176 AimHelper pixel centres (8 per straw), sha256 2a6da890dcf8ac035d06de4850a1cf37f4902f36807c578f3cf23cfbc57dfd6d
+2026-September-SAM-606, defaults: 21364 volumes, sha256 of the placements 2bf86ef149b6be501f3d015e01e34afe901f3a0c573551b2a10014d8233de59a
+  50176 AimHelper pixel centres (8 per straw), sha256 6b63e8e40ed588e81528266d15d7868dbd042f98517f0d2b1bb4490eb2dcc8bf

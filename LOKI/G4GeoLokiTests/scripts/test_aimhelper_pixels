@@ -36,7 +36,15 @@ a10 = LokiAim.AimHelper(10000.0, 256)
 print(f'pack rotation [deg]: {fmt(math.degrees(TU.getPackRotation()),6)}  pack pitch [mm]: {fmt(TU.getPackPackDistance(),6)}'
       f'  tube (straw pattern) rotation [deg]: {fmt(math.degrees(TU.getTubeRotation()),6)}')
 print(f'tube outer radius: {fmt(TU.getTubeOuterRadius(),6)}  straw inner radius: {fmt(TU.getStrawInnerRadius(),6)}')
-print('straw positions in tube (x,y):', ' '.join(fmtvec((TU.getStrawPositionX(s), TU.getStrawPositionY(s))) for s in range(NSTRAWS)))
+print('straw positions in tube (x,y), table order:', ' '.join(fmtvec((TU.getStrawPositionX(s), TU.getStrawPositionY(s))) for s in range(NSTRAWS)))
+print('straw positions in tube (x,y), by LoKI straw id:', ' '.join(fmtvec((TU.getLokiStrawPositionX(s), TU.getLokiStrawPositionY(s))) for s in range(NSTRAWS)))
+# the straw positions by LoKI straw id (the readout order found in the AmBe source tests of October 2026: straw s where the
+# table puts straw 6 - s), hard-coded from loki-geometry 0.4.0 (constants.LOKI_STRAW_POSITIONS_IN_TUBE) [mm]
+LOKI_GEOMETRY_STRAWS = ((6.711696879329398, 3.875), (0.0, 7.75), (-6.711696879329398, 3.875), (0.0, 0.0),
+                        (6.711696879329398, -3.875), (0.0, -7.75), (-6.711696879329398, -3.875))
+chk.check(all(abs(TU.getLokiStrawPositionX(s) - LOKI_GEOMETRY_STRAWS[s][0]) < 1e-9
+              and abs(TU.getLokiStrawPositionY(s) - LOKI_GEOMETRY_STRAWS[s][1]) < 1e-9 for s in range(NSTRAWS)),
+          'LoKI straw positions differ from those of loki-geometry')
 print('in-pack tube offsets (h,v):', ' '.join(fmtvec((TU.getHorizontalTubeOffset(t), TU.getVerticalTubeOffset(t))) for t in range(8)))
 for b in range(NBANKS):
     print(f'Bank {b}: strawLength={fmt(TU.getStrawLengthByBankId(b),2)} packs={TU.getNumberOfPacksByBankId(b)} tubes={TU.getNumberOfTubes(b)}'

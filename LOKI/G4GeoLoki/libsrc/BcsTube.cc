@@ -64,5 +64,13 @@ double BcsTube::getStrawPositionY(const int strawId) {
   assert(0 <= strawId && strawId <= 6);
   return strawPositionsInTube[strawId][1];
 }
+double BcsTube::getLokiStrawPositionX(const int strawId) {
+  assert(0 <= strawId && strawId <= 6);
+  return strawPositionsInTube[6 - strawId][0];
+}
+double BcsTube::getLokiStrawPositionY(const int strawId) {
+  assert(0 <= strawId && strawId <= 6);
+  return strawPositionsInTube[6 - strawId][1];
+}
 
 const std::string BcsTube::tubeWallName = "TubeWall-SI-7615-061";

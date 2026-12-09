@@ -19,8 +19,8 @@ std::tuple<double,double,double> AimHelper::getPixelCentreCoordinates(const int 
   double positionZ = getPixelPositionInStraw(pixelId, bankId);
 
   ///////// straw in tube /////////
-  double positionX = BcsTube::getStrawPositionX(strawId);
-  double positionY = BcsTube::getStrawPositionY(strawId);
+  double positionX = BcsTube::getLokiStrawPositionX(strawId);
+  double positionY = BcsTube::getLokiStrawPositionY(strawId);
 
   ///////// tube in pack /////////
   // apply tube rotation

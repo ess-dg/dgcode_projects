@@ -78,5 +78,7 @@ getHorizontalTubeOffset = _impl.getHorizontalTubeOffset
 getVerticalTubeOffset = _impl.getVerticalTubeOffset
 getStrawPositionX = _impl.getStrawPositionX
 getStrawPositionY = _impl.getStrawPositionY
+getLokiStrawPositionX = _impl.getLokiStrawPositionX
+getLokiStrawPositionY = _impl.getLokiStrawPositionY
 getTubeOuterRadius = _impl.getTubeOuterRadius
 getStrawInnerRadius = _impl.getStrawInnerRadius

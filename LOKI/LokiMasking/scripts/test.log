@@ -1,6 +1,6 @@
 bcsloki_masking.shist:
   geantino_counters: all_geantino 10.0, geantino_in_mask 10.0
-  h_geantino_pixel_enter: integral 80.0, mean 9.125, 295.9
+  h_geantino_pixel_enter: integral 100.0, mean 9.3, 317.2
   h_geantino_pixel_enter_masked: empty
 bank0_maskFile.xml: 100352 masked ids, sha256 97ee16c654e0b4ea
 bank1_maskFile.xml: 28672 masked ids, sha256 7fc07545e8b39a83

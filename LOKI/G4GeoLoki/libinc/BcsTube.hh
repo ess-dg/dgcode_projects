@@ -30,6 +30,12 @@ public:
 
   static double getStrawPositionX(const int strawId);
   static double getStrawPositionY(const int strawId);
+  // Straw position by LoKI straw id (the straw number of the readout and the pixel ids): the LoKI readout numbers
+  // the straws of a tube in the opposite order to strawPositionsInTube, straw id s sits where the table puts straw
+  // 6 - s (a 180 deg turn of the hexagon about the tube axis; the same in all tubes, found in the AmBe source tests
+  // of October 2026). Used by the LOKI geometry and AimHelper; the Larmor models keep the table order.
+  static double getLokiStrawPositionX(const int strawId);
+  static double getLokiStrawPositionY(const int strawId);
 
 private:
   const static double strawOuterRadius;
