@@ -1,0 +1,21 @@
+package(USEPKG LokiAmBe LOKI)
+
+######################################################################
+
+The setups of the LoKI detector tests with an AmBe source as simulation
+parameters: one catalogue per test, data/<test>.toml (October2026.toml,
+November2026.toml), read by python/Setups.py:
+
+  sb_ambesourcetests_params                                (the tests and their setups)
+  sb_ambesourcetests_params October2026 C                  (the parameters of setup C)
+  sb_ambesourcetests_sim test=October2026 setup=C [...]    (sb_lokiambe_sim with them)
+  sb_ambesourcetests_simanachain <dir> test=October2026 setup=C [...]
+
+Further parameters on the command line replace those of the setup. A new test
+is a new catalogue file in data/. The source is in LokiAmBe, the counts per pixel
+go to a file with sb_lokioutput_writehdf5 (LokiOutput).
+
+data/October2026_hdf5_final_runs.sh: example, the HDF5 files of the final
+simulations of the setups of the October 2026 test.
+
+Primary author: milan.klausz@ess.eu

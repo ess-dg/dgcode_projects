@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+
+# sb_lokiambe_sim with the parameters of a setup of an AmBe source test (data/<test>.toml): test=<test> setup=<name>;
+# parameters given on the command line replace those of the setup, e.g.
+#   sb_ambesourcetests_sim test=October2026 setup=C -n1000 max_energy_eV=1e5
+
+import sys
+import AmBeSourceTests.Setups as Setups
+
+try:
+    test, name, sys.argv[1:] = Setups.expand(sys.argv[1:])
+except ValueError as error:
+    sys.exit(f'ERROR: {error}')
+user_data = None
+if name is not None:
+    checksum = Setups.checksum(test)
+    user_data = {'source_test': test, 'source_test_setup': name, 'source_test_checksum': checksum}
+    print(f'AmBeSourceTests: {test} setup {name} ({test}.toml {checksum})', flush=True)
+elif not {'-h', '--help'} & set(sys.argv):
+    print('NOTE: no test=<test> setup=<name> given (tests: ' + ', '.join(Setups.tests()) + '): sb_lokiambe_sim without a setup',
+          flush=True)
+
+import LokiAmBe.Launcher
+LokiAmBe.Launcher.launch(user_data)

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+
+# The setups of the AmBe source tests (data/<test>.toml): the list and the full parameter list of every setup of every
+# test (this reference log pins the parameters of the final simulations of the tests); a parameter given on the command
+# line replaces the one of the setup; errors for an unknown test or setup and for a setup without its test; short
+# simulations of the October 2026 setups C and E with the analysis: the geometry is built (with its overlap checks), and
+# the test and setup are recorded in the GRIFF metadata.
+
+run() { local name=$1; shift; "$@" > $name.log 2>&1 || { tail -40 $name.log; echo "TEST FAILED: $name"; exit 1; }; }
+set -u
+sb_ambesourcetests_params || exit 1
+for t in $(sb_ambesourcetests_params | grep -v '^ ' | cut -d: -f1); do
+    for s in $(sb_ambesourcetests_params $t | grep '^ ' | cut -d: -f1); do
+        echo "== $t setup $s"
+        sb_ambesourcetests_params $t $s || exit 1
+    done
+done
+python3 - <<'PYEOF'
+import sys
+import AmBeSourceTests.Setups as S
+test, name, args = S.expand(['-n10', 'test=October2026', 'setup=C', 'z_meters=1.5', '--mode=REDUCED'])
+pars = dict(a.split('=', 1) for a in args if '=' in a and not a.startswith('-'))
+replaced = test == 'October2026' and name == 'C' and pars['z_meters'] == '1.5' and args.count('z_meters=1.5') == 1 and '-n10' in args and '--mode=REDUCED' in args
+print(f"  {'OK' if replaced else 'FAILED'}: setup C with z_meters=1.5 on the command line")
+def rejected(call, text):
+    try:
+        call()
+    except ValueError as e:
+        print(f'  {e}')
+        return text in str(e)
+    return False
+rejected = (rejected(lambda: S.parameters('October2026', 'X'), 'unknown setup')
+            and rejected(lambda: S.parameters('X', 'C'), 'unknown test')
+            and rejected(lambda: S.expand(['setup=C']), 'give both'))
+print(f"  {'OK' if rejected else 'FAILED'}: unknown setup, unknown test, setup without test -> error")
+sys.exit(0 if replaced and rejected else 1)
+PYEOF
+[ $? == 0 ] || exit 1
+for s in C E; do
+    run sim$s sb_ambesourcetests_sim test=October2026 setup=$s -n20 -s123 -o sim$s
+    grep -h "AmBeSourceTests: October2026 setup\|shifted from\|absorber plate in bank\|absorber strip in bank\|AmBeSourceGen: ambe" sim$s.log | sed 's/(October2026.toml [0-9a-f]*)/(October2026.toml <checksum>)/'
+    notok=$(grep 'Checking overlaps' sim$s.log | grep -vc 'OK!')
+    echo "  overlap checks: $(grep -c 'Checking overlaps' sim$s.log), not OK: $notok"
+    [ $notok == 0 ] || exit 1
+    run ana$s sb_loki_ana sim$s.griff
+    python3 - $s <<'PYEOF'
+import sys
+import GriffDataRead
+s = sys.argv[1]
+dr = GriffDataRead.GriffDataReader(f'sim{s}.griff')
+dr.goToFirstEvent()
+ud = dict(dr.setup().userData())
+ok = (ud.get('source_test') == 'October2026' and ud.get('source_test_setup') == s and len(ud.get('source_test_checksum', '')) == 12
+      and ud.get('bank_shifts_mm') == '2:0,0,570;4:0,0,570')
+print(f"  {'OK' if ok else 'FAILED'}: test, setup {s} and the bank shifts in the GRIFF metadata")
+sys.exit(0 if ok else 1)
+PYEOF
+    [ $? == 0 ] || exit 1
+done
+
+# the rear bank moves with detector_carriage_mm (along the carriage direction): a dz of bank 0 is an error, its dx and dy are not
+python3 - <<'PYEOF' || exit 1
+import sys
+import G4GeoLoki.LokiAimHelper as LokiAim
+calibration = '2026-September-SAM-606'
+ok = '# banks shifted' in LokiAim.bankCalibrationText(calibration, '0:1,2,0')
+try:
+    LokiAim.bankCalibrationText(calibration, '0:0,0,5')
+    ok = False
+except RuntimeError as error:
+    print(f'  {error}')
+print(f"  {'OK' if ok else 'FAILED'}: bank_shifts_mm of bank 0")
+sys.exit(0 if ok else 1)
+PYEOF

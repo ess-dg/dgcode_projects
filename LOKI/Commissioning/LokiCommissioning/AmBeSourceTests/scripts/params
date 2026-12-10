@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+
+# The setups of the AmBe source tests (data/<test>.toml): without arguments the tests and their setups; with a test, its
+# setups; with a test and setup names, their simulation parameters, one per line (--line: on one line, for a command line)
+
+import argparse
+import shlex
+import AmBeSourceTests.Setups as Setups
+
+parser = argparse.ArgumentParser(prog='sb_ambesourcetests_params', description='The setups of the AmBe source tests.')
+parser.add_argument('test', nargs='?', metavar='TEST', help='a test, e.g. October2026')
+parser.add_argument('setups', nargs='*', metavar='SETUP')
+parser.add_argument('--line', action='store_true', help='the parameters on one line')
+args = parser.parse_args()
+try:
+    for test in [args.test] if args.test else Setups.tests():
+        if args.setups:
+            break
+        print(f'{test}:')
+        for name, setup in Setups.load(test)['setups'].items():
+            print(f"  {name}: runs {', '.join(str(r) for r in setup.get('runs', []))}: {setup.get('description', '')}")
+    for name in args.setups:
+        pars = [f'{key}={value}' for key, value in Setups.parameters(args.test, name).items()]
+        print(' '.join(shlex.quote(p) for p in pars) if args.line else '\n'.join(pars))
+except ValueError as error:
+    parser.exit(1, f'ERROR: {error}\n')
