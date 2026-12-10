@@ -106,6 +106,20 @@ with h5py.File('old0.h5') as f0, h5py.File('oldshift.h5') as f:
 r = writehdf5('old.shist', '-o', 'bad.h5', *old_geometry, '2026-September-SAM-606', '--bank-shifts', '0:0,0,5')
 check(r.returncode != 0 and 'detector_carriage_mm' in r.stderr, 'error for a wrong bank shift')
 
+# --old-straw-order: the same pixel ids and counts, each pixel at the position of the straw 6 - s of its tube
+r = writehdf5('filled.shist', 'bcsloki_sans.shist', '-o', 'oldorder.h5', '--old-straw-order')
+with h5py.File('oldorder.h5') as f, h5py.File('out.h5') as f0:
+    ok = r.returncode == 0 and f['entry'].attrs['straw_order'].startswith('old') and f0['entry'].attrs['straw_order'].startswith('current')
+    for b in range(H.NUMBER_OF_BANKS):
+        g, g0 = f[f'entry/loki_detector_{b}'], f0[f'entry/loki_detector_{b}']
+        pos = np.stack([g[f'{a}_position'][:] for a in 'xyz'], axis=1)
+        pos0 = np.stack([g0[f'{a}_position'][:] for a in 'xyz'], axis=1)
+        tube, straw, pixel = g['tube'][:].astype(np.int64), g['straw'][:].astype(np.int64), g['pixel'][:].astype(np.int64)
+        mirror = (tube * 7 + (6 - straw)) * pixels + pixel
+        ok &= (np.array_equal(g['detector_number'][:], g0['detector_number'][:]) and np.array_equal(g['counts'][:], g0['counts'][:])
+               and np.array_equal(pos, pos0[mirror]))
+check(ok, '--old-straw-order: pixel ids and counts as recorded, positions of the straw 6 - s (attribute straw_order)')
+
 # the AmBe rate at 1 Ci: with --ambe-yield, and from the log of a simanachain directory (also with --chainmult: runsim_part*)
 r = writehdf5('filled.shist', '-o', 'ambe.h5', '--ambe-yield', '0.4')
 os.makedirs('chain/runana')

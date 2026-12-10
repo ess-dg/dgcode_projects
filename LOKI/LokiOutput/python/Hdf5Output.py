@@ -28,6 +28,11 @@ Older analysis outputs (no h_neutron_pixel_hit_w2: e.g. the final runs of the de
 are gone) do not record the geometry: give it with --detector-carriage, --bank-calibration and, for moved banks,
 --bank-shifts, as in the simulation (a WARNING reminds of this); their counts_variance is the counts.
 
+Outputs of simulations from before the straw-order change (straw ids of the real detectors, 2026-11-11: e.g. the final
+runs of the October 2026 detector test) have the counts of the straw at the table position of straw 6 - s under the
+straw id s: --old-straw-order gives each pixel the position of straw 6 - s (the pixel ids and counts are written as
+recorded; /entry attribute straw_order). The analysis output does not show the order: give it for such outputs only.
+
 Loading with scipp (h5py + scipp, outside dgcode): LokiOutput/data/hdf5_scipp_snippet.py.
 """
 import datetime
@@ -155,6 +160,14 @@ def aim_helper(geometry):
         return LokiAim.AimHelper(carriage_mm, pixels, NUMBER_OF_BANKS, f.name)
 
 
+def old_straw_order_index(n, pixels):
+    """For each pixel id (pixel-id order, n pixels): the pixel id of the same tube and pixel along the straw with the
+    straw 6 - s (the straw order of the simulations from before 2026-11-11)."""
+    local = np.arange(n)
+    straw = local // pixels % STRAWS_PER_TUBE
+    return local + (STRAWS_PER_TUBE - 1 - 2 * straw) * pixels
+
+
 def pixel_positions(helper, pixels):
     """The pixel centres [m], pixel-id order, (pixels in the geometry, 3). The pixels of a straw are equally spaced: the
     first and last pixel centre of each straw from the geometry, linearly interpolated (much faster than every pixel)."""
@@ -188,13 +201,16 @@ def _write_bank(entry, bank, helper, counts, variances, positions, pixels, scale
     g.create_dataset('pixel', data=(local % pixels).astype(np.int32), **kw)
 
 
-def write(counts, out, attributes=None, scaled_counts=None):
+def write(counts, out, attributes=None, scaled_counts=None, old_straw_order=False):
     """Write the HDF5 file (see the module documentation). scaled_counts: {dataset name: factor}: further datasets of the
-    banks, the counts times the factor."""
+    banks, the counts times the factor. old_straw_order: the pixels get the positions of the straw 6 - s (outputs from
+    before the straw-order change)."""
     geometry = counts.geometry
     pixels = geometry['straw_pixel_number']
     helper = aim_helper(geometry)
     positions = pixel_positions(helper, pixels)
+    if old_straw_order:
+        positions = positions[old_straw_order_index(positions.shape[0], pixels)]
     if positions.shape[0] != counts.counts.size:
         raise ValueError(f'the geometry has {positions.shape[0]} pixels, the analysis output {counts.counts.size}')
     with h5py.File(out, 'w') as f:
@@ -211,6 +227,8 @@ def write(counts, out, attributes=None, scaled_counts=None):
             e.attrs['bank_calibration_text'] = geometry['bank_calibration_text']
         e.attrs['detector_carriage_mm'] = geometry['detector_carriage_mm']
         e.attrs['pixels_per_straw'] = pixels
+        e.attrs['straw_order'] = ('old: simulated before 2026-11-11, the positions of the straw 6 - s are given to the '
+                                  'straw id s' if old_straw_order else 'current (the straw ids of the real detectors)')
         if counts.variances is None:
             e.attrs['counts_variance_note'] = ('analysis output without the squared weights: counts_variance = counts '
                                                '(right for unweighted events only)')
@@ -243,6 +261,9 @@ def main(argv=None):
                         help='only for analysis outputs without the recorded geometry: bank_calibration')
     parser.add_argument('--bank-shifts', default=None, metavar='SHIFTS',
                         help='only for analysis outputs without the recorded geometry: bank_shifts_mm')
+    parser.add_argument('--old-straw-order', action='store_true',
+                        help='outputs of simulations from before the straw-order change (2026-11-11): the straw id s gets '
+                             'the position of the straw 6 - s')
     args = parser.parse_intermixed_args(argv)
     inputs = [i for i in args.inputs if not _is_attribute(i)]
     attributes = dict(i.split('=', 1) for i in args.inputs if _is_attribute(i))
@@ -265,13 +286,14 @@ def main(argv=None):
             scaled_counts[AmBeRate.RATE_DATASET] = rate
             attributes = dict(neutrons_per_source_event=ambe_yield, rate_1Ci_per_count_per_s=rate, **attributes)
             rate_note = f'; AmBe: 1 count = {rate:.6g} /s at 1 Ci'
-        write(counts, args.output, attributes, scaled_counts)
+        write(counts, args.output, attributes, scaled_counts, args.old_straw_order)
     except (ValueError, KeyError, RuntimeError) as error:
         parser.exit(1, f'ERROR: {error}\n')
     print(f'Created {args.output}: {len(inputs)} analysis output(s), {counts.n_events:g} source events, '
           f'{counts.counts.sum():g} counts (sum of weights), bank calibration {counts.geometry["bank_calibration"]}, '
           f'detector carriage {counts.geometry["detector_carriage_mm"]:g} mm, '
-          f'{counts.geometry["straw_pixel_number"]} pixels per straw{rate_note}')
+          f'{counts.geometry["straw_pixel_number"]} pixels per straw{rate_note}'
+          + ('; old straw order (positions of the straw 6 - s)' if args.old_straw_order else ''))
     if counts.variances is None:
         print(f'WARNING: older analysis output (no {PIXEL_W2_HIST}): the geometry is the one given here, not recorded by '
               f'the simulation (bank shifts: {args.bank_shifts or "none"}); check that it is the geometry of the simulation '

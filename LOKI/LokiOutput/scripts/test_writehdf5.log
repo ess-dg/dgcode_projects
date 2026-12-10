@@ -28,5 +28,6 @@ Created out.h5: 2 analysis output(s), 20 source events, 8 counts (sum of weights
   OK: older output with the given geometry (a warning; same positions; variances = counts, noted)
   OK: older output with --bank-shifts: only bank 2 is moved
   OK: error for a wrong bank shift
+  OK: --old-straw-order: pixel ids and counts as recorded, positions of the straw 6 - s (attribute straw_order)
   OK: AmBe rate at 1 Ci, yield from --ambe-yield
   OK: AmBe rate at 1 Ci, yield from the log of a chain directory
