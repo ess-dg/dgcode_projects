@@ -362,6 +362,9 @@ double BcsBanks::getBeamstopSize(const int beamstopId, const int axisIndex) { //
 //   rear det dist = 5 -> bs 3
 //   rear det dist = 10 -> bs 4
 
+const std::string BcsBanks::absorberStripName = "AbsorberStrip";
+const std::string BcsBanks::absorberPlateName = "AbsorberPlate";
+
 const std::vector<std::string>& BcsBanks::getAbsorberVolumeNames() {
   static const std::vector<std::string> names = [] {
     std::vector<std::string> out;
@@ -377,6 +380,10 @@ const std::vector<std::string>& BcsBanks::getAbsorberVolumeNames() {
       out.push_back(BcsPack::getAlPartName(partId));
     for (int k = 0; k < CalibMasks::RearPlate::getNumberOfPaintStrips(); ++k)
       out.push_back(CalibMasks::RearPlate::getPaintName(k));
+    for (int bankId = 1; bankId < 9; ++bankId)
+      out.push_back(CalibMasks::FromPhotos::getPaintName(bankId));
+    out.push_back(absorberStripName);
+    out.push_back(absorberPlateName);
     return out;
   }();
   return names;

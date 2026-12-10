@@ -37,8 +37,8 @@ for line in lines:
 tree = TU.world_tree()
 for b in range(1, 9):
     plates = [t for depth, name, copy, lv, t, rows in tree if name == f'CalibPlate-{b}-photo']
-    strips = {int(name.rsplit('.', 1)[1]): np.array(t) for depth, name, copy, lv, t, rows in tree
-              if name.startswith(f'CalibPaint-{b}-photo.')}
+    # the paint strips of a mask have one volume name; the tree lists them in the order they are placed (k = 0, 1, ...)
+    strips = dict(enumerate(np.array(t) for depth, name, copy, lv, t, rows in tree if name == f'CalibPaint-{b}-photo'))
     if b not in SLITS:
         chk.check(not plates and not strips, f'bank {b}: a mask that was not asked for')
         continue

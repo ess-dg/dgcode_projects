@@ -1,0 +1,22 @@
+1. The triangular masks in boron_mask_exclude
+  default: BoronMask-triangular-5-SI-7615-691, BoronMask-triangular-5-SI-7615-692, BoronMask-triangular-7-SI-7615-693, BoronMask-triangular-7-SI-7615-694
+  boron_mask_exclude=5:9: BoronMask-triangular-5-SI-7615-691, BoronMask-triangular-7-SI-7615-693, BoronMask-triangular-7-SI-7615-694
+  boron_mask_exclude=5:8,9;7:8,9: none
+  boron_mask_exclude=7:8: BoronMask-triangular-5-SI-7615-691, BoronMask-triangular-5-SI-7615-692, BoronMask-triangular-7-SI-7615-694
+2. An absorber of the rear bank moves with the detector carriage
+  strip in front of the bank: carriage 0 -> 5000 mm moves it by (-6.309, 0.000, 4999.996) mm (5000 mm * the carriage direction): True
+  strip inside the bank: carriage 0 -> 5000 mm moves it by (-6.309, 0.000, 4999.996) mm (5000 mm * the carriage direction): True
+3. Absorber volume names
+  AbsorberStrip, AbsorberPlate and CalibPaint-<1-8>-photo are absorbers: True
+4. Invalid values are rejected (the geometry stops; in a subprocess)
+  absent_packs='1:x': ERROR: absent_packs: item '1:x': the pack 'x' is not a whole number (expected bank:pack,pack,...;bank:...)
+  absent_packs='12:0': ERROR: absent_packs: item '12:0': the bank 12 is not one of the banks 0-8 (expected bank:pack,pack,...;bank:...)
+  absent_packs='1:8': ERROR: absent_packs: item '1:8': bank 1 has no pack 8 (0-7) (expected bank:pack,pack,...;bank:...)
+  boron_mask_exclude='5:10': ERROR: boron_mask_exclude: item '5:10': bank 5 has no mask 10 (0-9) (expected bank:mask,mask,...;bank:...)
+  boron_mask_exclude='1:3;1:4': ERROR: boron_mask_exclude: item '1:4': the bank 1 is given twice (expected bank:mask,mask,...;bank:...)
+  boron_mask_exclude='1': ERROR: boron_mask_exclude: item '1': no ':' after the bank (expected bank:mask,mask,...;bank:...)
+  absorber_strips='1,a,0,3000,0,0,3000,10,1': ERROR: absorber_strips: item '1,a,0,3000,0,0,3000,10,1': 'a' is not a number (expected bank,x1,y1,z1,x2,y2,z2,width,thickness[,inside])
+  absorber_strips='1.5,0,0,3000,0,0,3000,10,1': ERROR: absorber_strips: item '1.5,0,0,3000,0,0,3000,10,1': the bank '1.5' is not one of the banks 0-8 (expected bank,x1,y1,z1,x2,y2,z2,width,thickness[,inside])
+  absorber_plates='1,0,0,3000,0,0,3000,10': ERROR: absorber_plates: item '1,0,0,3000,0,0,3000,10': 8 values instead of 9 to 11 (expected bank,x1,y1,z1,x2,y2,z2,width,thickness[,distance[,on_pack]])
+  absorber_plates='1,0,0,3000,0,0,3000,10,0': ERROR: absorber_plates: item '1,0,0,3000,0,0,3000,10,0': the width and the thickness must be positive (expected bank,x1,y1,z1,x2,y2,z2,width,thickness[,distance[,on_pack]])
+checks performed: 26, failures: 0

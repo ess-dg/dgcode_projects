@@ -3,8 +3,9 @@
 # The setups of the AmBe source tests (data/<test>.toml): the list and the full parameter list of every setup of every
 # test (this reference log pins the parameters of the final simulations of the tests); a parameter given on the command
 # line replaces the one of the setup; errors for an unknown test or setup and for a setup without its test; short
-# simulations of the October 2026 setups C and E with the analysis: the geometry is built (with its overlap checks), and
-# the test and setup are recorded in the GRIFF metadata.
+# simulations of the October 2026 setups C and E and of the November 2026 setup S6 (the calibration masks of banks 1-8,
+# also on bank 2) with the analysis: the geometry is built (with its overlap checks), and the test and setup are recorded
+# in the GRIFF metadata.
 
 run() { local name=$1; shift; "$@" > $name.log 2>&1 || { tail -40 $name.log; echo "TEST FAILED: $name"; exit 1; }; }
 set -u
@@ -36,21 +37,22 @@ print(f"  {'OK' if rejected else 'FAILED'}: unknown setup, unknown test, setup w
 sys.exit(0 if replaced and rejected else 1)
 PYEOF
 [ $? == 0 ] || exit 1
-for s in C E; do
-    run sim$s sb_ambesourcetests_sim test=October2026 setup=$s -n20 -s123 -o sim$s
-    grep -h "AmBeSourceTests: October2026 setup\|shifted from\|absorber plate in bank\|absorber strip in bank\|AmBeSourceGen: ambe" sim$s.log | sed 's/(October2026.toml [0-9a-f]*)/(October2026.toml <checksum>)/'
+for ts in October2026:C October2026:E November2026:S6; do
+    t=${ts%%:*}; s=${ts#*:}
+    run sim$s sb_ambesourcetests_sim test=$t setup=$s -n20 -s123 -o sim$s
+    grep -h "AmBeSourceTests: $t setup\|shifted from\|absorber plate in bank\|absorber strip in bank\|calibration mask of bank\|AmBeSourceGen: ambe" sim$s.log | sed "s/($t.toml [0-9a-f]*)/($t.toml <checksum>)/"
     notok=$(grep 'Checking overlaps' sim$s.log | grep -vc 'OK!')
     echo "  overlap checks: $(grep -c 'Checking overlaps' sim$s.log), not OK: $notok"
     [ $notok == 0 ] || exit 1
     run ana$s sb_loki_ana sim$s.griff
-    python3 - $s <<'PYEOF'
+    python3 - $t $s <<'PYEOF'
 import sys
 import GriffDataRead
-s = sys.argv[1]
+t, s = sys.argv[1], sys.argv[2]
 dr = GriffDataRead.GriffDataReader(f'sim{s}.griff')
 dr.goToFirstEvent()
 ud = dict(dr.setup().userData())
-ok = (ud.get('source_test') == 'October2026' and ud.get('source_test_setup') == s and len(ud.get('source_test_checksum', '')) == 12
+ok = (ud.get('source_test') == t and ud.get('source_test_setup') == s and len(ud.get('source_test_checksum', '')) == 12
       and ud.get('bank_shifts_mm') == '2:0,0,570;4:0,0,570')
 print(f"  {'OK' if ok else 'FAILED'}: test, setup {s} and the bank shifts in the GRIFF metadata")
 sys.exit(0 if ok else 1)

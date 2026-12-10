@@ -28,8 +28,7 @@ detector_carriage_mm = "5000"
 bank_calibration = "2026-September-SAM-606"
 bank_shifts_mm = "2:0,0,570;4:0,0,570"
 boron_mask_banks = "all"
-with_triangular_masks = "no"
-boron_mask_exclude = "0:1,3,4,5;1:5,6;3:5,6,7;4:5,6;6:4,5,6,7;7:4,5,6,7;8:4,5,6,7"
+boron_mask_exclude = "0:1,3,4,5;1:5,6;3:5,6,7;4:5,6;5:8,9;6:4,5,6,7;7:4,5,6,7,8,9;8:4,5,6,7"  # 5:8,9 and 7:8,9: the triangular masks
 with_rear_calibration_mask = "yes"
 calibration_paint_thickness_mm = "0.30"
 calibration_masks = "1:8:520;3:8:520;4:7;6:10;7:10;8:10"
@@ -39,7 +38,7 @@ pack_fill_material = "G4_AIR"
 analysis_straw_pixel_number = "512"
 
 # Sheets taped on the banks: absorber_strips / absorber_plates items of the geometry (see
-# G4GeoLoki/pymod__GeoBCSBanks/geometry_module.cc), and the setups they were in.
+# G4GeoLoki/pymod__GeoBCSBanks/SourceTestAbsorbers.cc), and the setups they were in.
 
 [[absorber_strips]]
 name = "bank 2: Mirrobor sheet on the front face (from photos/first/bank2_masks.jpeg; fell off during run 378, re-attached for S5, removed for S6, re-taped for S7 at a position not measured)"
@@ -104,7 +103,7 @@ y_meters = "-0.24"
 z_meters = "3.20"
 # the bank 2 calibration mask as on bank 4, in place of the design masks 5 and 6 of bank 2 (as on banks 1 and 4)
 calibration_masks = "1:8:520;2:7;3:8:520;4:7;6:10;7:10;8:10"
-boron_mask_exclude = "0:1,3,4,5;1:5,6;2:5,6;3:5,6,7;4:5,6;6:4,5,6,7;7:4,5,6,7;8:4,5,6,7"
+boron_mask_exclude = "0:1,3,4,5;1:5,6;2:5,6;3:5,6,7;4:5,6;5:8,9;6:4,5,6,7;7:4,5,6,7,8,9;8:4,5,6,7"
 
 [setups.S7]
 runs = [389]

@@ -42,13 +42,14 @@ G4Material* CalibMasks::maskMaterial = NamedMaterialProvider::getMaterial("MAT_B
 G4Material* CalibMasks::maskBoxMaterial = NamedMaterialProvider::getMaterial("G4_Vacuum");
 
 std::vector<double> CalibMasks::RearPlate::getPaintPattern() {
-  std::vector<double> pattern = {43.0};
-  for (int k = 0; k < 9; ++k) {
-    pattern.push_back(6.0);
-    pattern.push_back(94.0);
+  const double edge = 0.5 * (paintedWidth - (numberOfSlits - 1) * slitPitch - slitWidth);  // 43 mm
+  std::vector<double> pattern = {edge};
+  for (int k = 0; k < numberOfSlits - 1; ++k) {
+    pattern.push_back(slitWidth);
+    pattern.push_back(slitPitch - slitWidth);
   }
-  pattern.push_back(6.0);
-  pattern.push_back(43.0);
+  pattern.push_back(slitWidth);
+  pattern.push_back(edge);
   return pattern;
 }
 
@@ -58,6 +59,14 @@ int CalibMasks::RearPlate::getNumberOfPaintStrips() {
 
 std::string CalibMasks::RearPlate::getPlateName() {
   return "CalibPlate-0-SI-7615-993";
+}
+
+std::string CalibMasks::FromPhotos::getPlateName(const int bankId) {
+  return "CalibPlate-" + std::to_string(bankId) + "-photo";
+}
+
+std::string CalibMasks::FromPhotos::getPaintName(const int bankId) {
+  return "CalibPaint-" + std::to_string(bankId) + "-photo";
 }
 
 std::string CalibMasks::RearPlate::getPaintName(const int k) {

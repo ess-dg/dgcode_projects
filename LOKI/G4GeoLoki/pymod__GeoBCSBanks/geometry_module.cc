@@ -2,6 +2,10 @@
 // Declaration of our geometry module: //
 /////////////////////////////////////////
 
+// The geometry module GeoBCSBanks (the class GeoBCS: GeoBCS.hh): the parameters, the detector banks and the world. The
+// temporary absorbers of the source tests are in SourceTestAbsorbers.cc, the calibration masks of the banks 1-8 (not
+// from drawings) in CalibrationMasksFromPhotos.cc.
+
 #include "G4Interfaces/GeoConstructToPy.hh"
 #include "G4Para.hh"
 #include "G4Tubs.hh"
@@ -23,125 +27,84 @@
 #include <vector>
 #include <sstream>
 
-#include "G4GeoLoki/BcsBanks.hh"
-
-namespace {
-  // an item of absorber_strips or absorber_plates: bank,x1,y1,z1,x2,y2,z2,width,thickness[,distance[,on_pack]]
-  struct AbsorberItem {
-    int bankId;
-    std::array<double,3> p1, p2;  // [mm] world frame, for the calibrated position of the bank
-    double width, thickness;
-    double distance;              // the 10th value (0 if not given); > 0: inside the bank volume
-    bool onPack;                  // the 11th value (plates)
-    bool insideBank() const { return distance > 0; }
-  };
-}
-
-class GeoBCS : public G4Interfaces::GeoConstructBase
-{
-public:
-  GeoBCS();
-  virtual ~GeoBCS(){}
-  virtual G4VPhysicalVolume* Construct();
-
-protected:
-  virtual bool validateParameters();
-private:
-  BcsBanks* banks;
-  std::map<int, std::array<double,3>> bankShifts;  // bank_shifts_mm
-  // the end points of an absorber in the frame of its bank (a shifted bank carries its absorbers along)
-  std::array<std::array<double,3>,2> pointsInBankFrame(const AbsorberItem& item) const;
-  //Functions
-  G4LogicalVolume * createTubeLV(double converter_thickness, double straw_length);
-  G4LogicalVolume * createPackBoxLV(int bankId, int packNumber);
-  G4LogicalVolume * createBankLV(int bankId);
-  G4LogicalVolume * createTriangularMaskLV(int maskId);
-  bool hasBoronMasks(int bankId);
-  // an id listed for the bank in a parameter of the format "bank:id,id;bank:..."
-  bool isListed(const std::string& parameter, int bankId, int id);
-  void placeRearCalibrationMask(G4LogicalVolume* lvBank);
-  void placeCalibrationMask(G4LogicalVolume* lvBank, int bankId, int nSlits, double across, double gapOverride);
-  void placeAbsorberPlatesInBank(G4LogicalVolume* lvBank, int bankId);
-  void placeAbsorberPlateOnPack(G4LogicalVolume* lvBank, const AbsorberItem& plate, const std::array<double,3>& p1,
-                                const std::array<double,3>& p2, double side);
-  void placeAbsorberStripsInBank(G4LogicalVolume* lvBank, int bankId);
-  void placeAbsorberStripsOnBanks(G4LogicalVolume* lvWorld);
-  void placeAbsorberPlatesOnBanks(G4LogicalVolume* lvWorld);
-  void placeSourceCylinder(G4LogicalVolume* lvWorld, G4Material* material);
-  void placeVacuumTank(G4LogicalVolume* lvWorld);
-  void highlightComponents();
-};
+#include "GeoBCS.hh"
+#include "G4GeoLoki/CalibMasks.hh"
+#include <functional>
 
 // this line is necessary to be able to declare the geometry in the python simulation script
 SBLDPY_MODULE( _GeoBCSBanks ) { G4Interfaces::geoToPy<GeoBCS>( m ); }
 
-namespace {
-  const double absorberClearance = 0.5 * Units::mm;  // between an absorber in the world and the bank volume
+std::vector<std::string> splitList(const std::string& text, char sep) {
+  std::vector<std::string> out;
+  std::stringstream items(text);
+  std::string item;
+  while (std::getline(items, item, sep))
+    if (!item.empty())
+      out.push_back(item);
+  return out;
+}
 
-  // the non-empty items of a list separated by sep
-  std::vector<std::string> splitList(const std::string& text, char sep) {
-    std::vector<std::string> out;
-    std::stringstream items(text);
-    std::string item;
-    while (std::getline(items, item, sep))
-      if (!item.empty())
-        out.push_back(item);
+namespace {
+  // a whole number (the whole text, no spaces), else std::invalid_argument
+  int strictInt(const std::string& text) {
+    std::size_t used = 0;
+    const int value = std::stoi(text, &used);  // (throws std::invalid_argument or std::out_of_range)
+    if (used != text.size() || text.find_first_of(" \t+") != std::string::npos)
+      throw std::invalid_argument(text);
+    return value;
+  }
+
+  // a parameter of the format "bank:id,id;bank:..." (absent_packs, boron_mask_exclude) -> {bank: ids}: the banks 0-8,
+  // each once, the ids whole numbers 0 to numberOfIds(bank) - 1 (std::runtime_error naming the parameter and the item)
+  std::map<int, std::set<int>> parseIdLists(const std::string& parameter, const std::string& text,
+                                            const std::function<int(int)>& numberOfIds, const std::string& what) {
+    std::map<int, std::set<int>> out;
+    for (const auto& item : splitList(text, ';')) {
+      auto fail = [&](const std::string& why) {
+        throw std::runtime_error(parameter + ": item '" + item + "': " + why + " (expected bank:" + what + "," + what
+                                 + ",...;bank:...)");
+      };
+      const auto colon = item.find(':');
+      if (colon == std::string::npos)
+        fail("no ':' after the bank");
+      int bankId = -1;
+      try {
+        bankId = strictInt(item.substr(0, colon));
+      }
+      catch (const std::logic_error&) {
+        fail("the bank '" + item.substr(0, colon) + "' is not a whole number");
+      }
+      if (bankId < 0 || bankId > 8)
+        fail("the bank " + std::to_string(bankId) + " is not one of the banks 0-8");
+      if (out.count(bankId))
+        fail("the bank " + std::to_string(bankId) + " is given twice");
+      auto& ids = out[bankId];
+      const auto list = splitList(item.substr(colon + 1), ',');
+      if (list.empty())
+        fail("no " + what);
+      for (const auto& idText : list) {
+        int id = -1;
+        try {
+          id = strictInt(idText);
+        }
+        catch (const std::logic_error&) {
+          fail("the " + what + " '" + idText + "' is not a whole number");
+        }
+        if (id < 0 || id >= numberOfIds(bankId))
+          fail("bank " + std::to_string(bankId) + " has no " + what + " " + std::to_string(id) + " (0-"
+               + std::to_string(numberOfIds(bankId) - 1) + ")");
+        ids.insert(id);
+      }
+    }
     return out;
   }
 
-  // calibration_masks: "bank:number_of_slits[:across_mm[:gap_mm]];..." -> {bank: (slits, across [mm], gap [mm])}
-  // (across or gap -1 internally when not given: the default). Banks 1-8 (bank 0 has its own plate,
-  // with_rear_calibration_mask), each once; a whole number of at least one slit; a positive across and gap
-  // (std::runtime_error otherwise)
-  struct CalibrationMaskItem { int slits; double acrossMm; double gapMm; };
-  std::map<int, CalibrationMaskItem> parseCalibrationMasks(const std::string& text) {
-    auto fail = [&](const std::string& item, const std::string& why) {
-      throw std::runtime_error("calibration_masks: '" + item + "': " + why + " (expected bank:number_of_slits[:across_mm[:gap_mm]])");
-    };
-    auto number = [&](const std::string& item, const std::string& field, bool integer) {
-      std::size_t used = 0;
-      double value = 0;
-      try {
-        value = integer ? double(std::stoi(field, &used)) : std::stod(field, &used);
-      }
-      catch (const std::exception&) {
-        fail(item, "'" + field + "' is not a number");
-      }
-      if (used != field.size() || !std::isfinite(value))
-        fail(item, "'" + field + "' is not a number");
-      return value;
-    };
-    std::map<int, CalibrationMaskItem> masks;
-    for (const auto& item : splitList(text, ';')) {
-      std::vector<std::string> f;
-      std::stringstream fs(item);
-      for (std::string x; std::getline(fs, x, ':');)
-        f.push_back(x);
-      if (f.size() < 2 || f.size() > 4)
-        fail(item, "2 to 4 fields");
-      const int bank = int(number(item, f[0], true));
-      if (bank == 0)
-        fail(item, "bank 0 has its own plate (with_rear_calibration_mask)");
-      if (bank < 1 || bank > 8)
-        fail(item, "bank " + f[0] + " is not one of the banks 1-8");
-      if (masks.count(bank))
-        fail(item, "bank " + f[0] + " is given twice");
-      CalibrationMaskItem mask{int(number(item, f[1], true)), -1.0, -1.0};
-      if (mask.slits < 1)
-        fail(item, "the number of slits must be at least 1");
-      if (f.size() > 2 && !f[2].empty()) {
-        mask.acrossMm = number(item, f[2], false);
-        if (!(mask.acrossMm > 0))
-          fail(item, "the size across the tubes must be positive");
-      }
-      if (f.size() > 3 && !f[3].empty()) {
-        mask.gapMm = number(item, f[3], false);
-        if (!(mask.gapMm > 0))
-          fail(item, "the gap must be positive");
-      }
-      masks[bank] = mask;
-    }
-    return masks;
+  std::map<int, std::set<int>> parseAbsentPacks(const std::string& text) {
+    return parseIdLists("absent_packs", text, [](int bankId) { return BcsBanks::getNumberOfPacksByBankId(bankId); }, "pack");
+  }
+
+  std::map<int, std::set<int>> parseBoronMaskExclude(const std::string& text) {
+    return parseIdLists("boron_mask_exclude", text, [](int bankId) { return BoronMasks::getNumberOfMaskIds(bankId); }, "mask");
   }
 
   // the banks of a bank list parameter: "all", "none" (or empty), or comma separated ids and ranges, e.g. "0,5-8"
@@ -181,57 +144,6 @@ namespace {
     return banks;
   }
 
-  // the bank face across the tubes nearest to the two points of an absorber (bank frame): +1 or -1
-  double sideOfBank(const std::array<double,3>& p1, const std::array<double,3>& p2) {
-    return (p1[1] + p2[1] > 0) ? 1.0 : -1.0;
-  }
-
-  // the pack of a bank nearest to its face across the tubes on this side
-  int outermostPack(int bankId, double side) {
-    int outermost = 0;
-    for (int packNumber = 1; packNumber < BcsBanks::getNumberOfPacksByBankId(bankId); ++packNumber)
-      if (side * BcsBanks::getPackPositionInBankFrame(bankId, packNumber)[1] >
-          side * BcsBanks::getPackPositionInBankFrame(bankId, outermost)[1])
-        outermost = packNumber;
-    return outermost;
-  }
-
-  // a list of absorber items: ";"-separated items of 9 to maxValues comma-separated numbers (see AbsorberItem)
-  std::vector<AbsorberItem> parseAbsorbers(const std::string& text, size_t maxValues, const std::string& what) {
-    std::vector<AbsorberItem> absorbers;
-    std::stringstream items(text);
-    std::string item;
-    while (std::getline(items, item, ';')) {
-      if (item.find_first_not_of(" ") == std::string::npos)
-        continue;
-      std::vector<double> values;
-      std::stringstream numbers(item);
-      std::string number;
-      while (std::getline(numbers, number, ','))
-        values.push_back(std::stod(number));
-      if (values.size() < 9 || values.size() > maxValues || values[0] < 0 || values[0] > 8 || values[7] <= 0 || values[8] <= 0)
-        throw std::runtime_error("invalid " + what + ": " + item);
-      absorbers.push_back({static_cast<int>(values[0]), {values[1], values[2], values[3]}, {values[4], values[5], values[6]},
-                           values[7], values[8], values.size() > 9 ? values[9] : 0.0, values.size() == 11 && values[10] > 0});
-    }
-    return absorbers;
-  }
-
-  std::vector<AbsorberItem> parseAbsorberStrips(const std::string& text) {
-    return parseAbsorbers(text, 10, "absorber strip (bank,x1,y1,z1,x2,y2,z2,width,thickness[,inside])");
-  }
-
-  std::vector<AbsorberItem> parseAbsorberPlates(const std::string& text) {
-    return parseAbsorbers(text, 11, "absorber plate (bank,x1,y1,z1,x2,y2,z2,width,thickness[,distance[,on_pack]])");
-  }
-
-  // object rotation of a bank (the columns are the bank-local axes in the world)
-  G4RotationMatrix toG4Rotation(const BankTransform& transform) {
-    const auto& R = transform.rotation;
-    return G4RotationMatrix(G4ThreeVector(R[0][0], R[1][0], R[2][0]),
-                            G4ThreeVector(R[0][1], R[1][1], R[2][1]),
-                            G4ThreeVector(R[0][2], R[1][2], R[2][2]));
-  }
 }
 
 ////////////////////////////////////////////
@@ -253,8 +165,8 @@ GeoBCS::GeoBCS()
   // 50% polyurethane varnish (approximated as C25H42N2O6, 1.2 g/cm3) + 50% Gd2O3 (7.41 g/cm3) by weight
   addParameterString("calibration_paint_material", "solid::Gd10C100H167N8O39/2.07gcm3");
   addParameterString("calibration_plate_material", "G4_Al");
-  // calibration masks of the other banks (November 2026 detector test, no drawings yet): plates like the rear one (same
-  // sheet, paint, gap, lips), sized to the bank: "bank:number_of_slits;..." e.g. "1:8;3:8;4:7"; the slits (width
+  // calibration masks of the other banks (November 2026 detector test; NOT based on CAD models or drawings, see
+  // CalibrationMasksFromPhotos.cc): plates like the rear one (same sheet, paint, gap, lips), sized to the bank: "bank:number_of_slits;..." e.g. "1:8;3:8;4:7"; the slits (width
   // calibration_slit_width_mm) divide the painted length into number_of_slits + 1 equal intervals (from the photos);
   // optional "bank:number_of_slits:across_mm:gap_mm": the plate size across the tubes (default: bank height - 64 mm) and
   // the gap to the tubes (default calibration_plate_gap_mm, as the rear plate)
@@ -263,10 +175,9 @@ GeoBCS::GeoBCS()
   // the B4C masks of the banks (the rectangular masks of each bank and the triangular masks of banks 5 and 7; not the
   // beamstop): "all" (the design), "none", or a bank list as above
   addParameterString("boron_mask_banks", "all");
-  // the triangular B4C masks of banks 5 and 7 (part of their design masks; switch them off separately)
-  addParameterBoolean("with_triangular_masks", true);
-  // individual design masks not present: "bank:mask,mask;bank:..." (the mask ids: the indices of the mask tables of
-  // BoronMasks.cc; the volume names are BoronMask-<bank>-<CAD drawing>[.<k>], see BoronMasks::getName)
+  // individual design masks not present: "bank:mask,mask;bank:..." (the mask ids of BoronMasks::getNumberOfMaskIds: the
+  // rectangular masks, the indices of the mask tables of BoronMasks.cc, then the triangular masks of banks 5 and 7, ids 8
+  // and 9; the volume names are BoronMask-<bank>-<CAD drawing>[.<k>] and BoronMask-triangular-<bank>-<CAD drawing>)
   addParameterString("boron_mask_exclude", "");
   // detector packs not on the detector: "bank:pack,pack;bank:..." (pack numbers in the bank, 0 = the pack of tubes 0-1 of
   // each layer); their pixels get no hits
@@ -281,8 +192,10 @@ GeoBCS::GeoBCS()
   addParameterDouble("show_source_cylinder_x_meters", 0.0, -5.0, 5.0);
   addParameterDouble("show_source_cylinder_y_meters", 0.0, -5.0, 5.0);
   addParameterDouble("show_source_cylinder_z_meters", 0.0, -5.0, 15.0);
-  // absorber strips on the front of a bank (e.g. the B4C sheets taped on the banks in source tests):
-  // "bank,x1,y1,z1,x2,y2,z2,width,thickness[,inside];..." [mm], the strip from point 1 to point 2 (world coordinates):
+  // TEMPORARY absorbers (not parts of the instrument; see SourceTestAbsorbers.cc): the sheets taped on the banks in the
+  // source tests. Absorber strips on the front of a bank:
+  // "bank,x1,y1,z1,x2,y2,z2,width,thickness[,inside];..." [mm], the strip from point 1 to point 2 (world coordinates; for
+  // the rear bank with the detector carriage at 0, moved with the carriage):
   // - no inside value (or <= 0): just in front of the bank volume, the points projected on the plane of the strip
   // - inside > 0: inside the bank volume, from point 1 to point 2 as given (not projected: e.g. a strip running from the
   //   front of a mask down to a deeper mask), its width parallel to the bank front
@@ -351,8 +264,11 @@ G4LogicalVolume * GeoBCS::createTubeLV(double converterThickness, double strawLe
 G4LogicalVolume *GeoBCS::createPackBoxLV(int bankId, int packNumber){
   const double strawLength = banks->getStrawLengthByBankId(bankId);
   const double packRotation = banks->getPackRotation();
-  // Instead of a rectangular box, a detector pack is encapsulated in parallelepiped, to avoid collision of the corners with the calibraion slits after applying the pack rotation.
-  // The PackBoxWidth corresponds to the size of the volume encapsulating the electronics on the sides as well, not just the detectors, but that would cause collision with the calibration slits, so a multiplication factor of 0.799 is applied, to get a volume just large enough to fit in the detectors in the front.
+  // The volume of a pack: a parallelepiped (not a box) following the rotation of the pack, so that its corners do not
+  // stick out of the bank. BcsPack::getPackBoxWidth is the depth of the whole pack with the electronics on its sides; the
+  // factor 0.799 makes the volume just deep enough for the tubes and the panels behind them, so that the pack volumes stay
+  // clear of the calibration mask plates in front of the tubes (the rear plate SI-7615-993 and the masks of
+  // calibration_masks: with the full depth, the pack volumes would overlap them).
   auto lv_pack_box = new G4LogicalVolume(
     new G4Para("EmptyPackBox", 0.799*0.5*BcsPack::getPackBoxWidth(), 0.5*BcsPack::getPackBoxHeight(), 0.5 * strawLength + BcsPack::getPackBoxIdleLengthOnOneEnd(), packRotation, 0, 0),
     getParameterMaterial("pack_fill_material"), "EmptyPackBox");
@@ -532,124 +448,10 @@ void GeoBCS::placeRearCalibrationMask(G4LogicalVolume* lvBank) {
       offset += w;
     }
   }
-  printf("GeoBCSBanks: rear calibration mask SI-7615-993: 2 mm %s sheet %g mm in front of the tubes, %g mm %s paint, "
-         "slits 6 mm at +-50..+-450 mm\n", getParameterString("calibration_plate_material").c_str(), gap / Units::mm,
-         paintThickness / Units::mm, getParameterString("calibration_paint_material").c_str());
-}
-
-// A CALIBRATION MASK of another bank (November 2026; no drawing): the rear plate design (CalibMasks::RearPlate: 2 mm
-// sheet, Gd2O3 paint, the same gap to the tubes, lips 2 mm at each tube end of the face) sized to the bank: the face
-// 4 mm shorter than the straws along the tubes, the paint 8 mm shorter; across the tubes the bank height - 64 mm (as
-// 1806 -> 1742 mm for the rear bank); centred on the packs. nSlits slits of calibration_slit_width_mm divide the painted
-// length into nSlits + 1 equal intervals (the photos of banks 1, 3, 4). Bank frame: x = depth, y = across, z = along.
-void GeoBCS::placeCalibrationMask(G4LogicalVolume* lvBank, int bankId, int nSlits, double across, double gapOverride) {
-  if (bankId == 0)
-    throw std::runtime_error("calibration_masks: bank 0 has its own plate (with_rear_calibration_mask)");
-  const double tubeFront = BcsBanks::getTubeFrontPositionInBankFrame(bankId);
-  const double gap = gapOverride > 0 ? gapOverride : getParameterDouble("calibration_plate_gap_mm") * Units::mm;
-  const double plateThickness = CalibMasks::RearPlate::thickness * Units::mm;
-  const double straw = BcsBanks::getStrawLengthByBankId(bankId);
-  const double faceAlong = straw - 4.0 * Units::mm, painted = straw - 8.0 * Units::mm;
-  const double faceAcross = across > 0 ? across : 2.0 * banks->getBankHalfSizeInBankFrame(bankId)[1] - 64.0 * Units::mm;
-  // centre of the packs (across and along the tubes)
-  double yc = 0, zc = 0;
-  const int np = BcsBanks::getNumberOfPacksByBankId(bankId);
-  for (int k = 0; k < np; ++k) {
-    const auto pp = banks->getPackPositionInBankFrame(bankId, k);
-    yc += pp[1] / np;
-    zc += pp[2] / np;
-  }
-  const double slit = getParameterDouble("calibration_slit_width_mm") * Units::mm;
-  const double paintThickness = getParameterDouble("calibration_paint_thickness_mm") * Units::mm;
-  const double plateX = tubeFront - gap - 0.5 * plateThickness;
-  const std::string tag = std::to_string(bankId) + "-photo";
-  place(new G4Box("CalibPlate-" + tag, 0.5 * plateThickness, 0.5 * faceAcross, 0.5 * faceAlong),
-        getParameterMaterial("calibration_plate_material"), plateX, yc, zc, lvBank, G4Colour(0.75, 0.75, 0.75), -5, 0,
-        new G4RotationMatrix());
-  if (paintThickness > 0) {
-    const double paintX = plateX - 0.5 * plateThickness - 0.5 * paintThickness;
-    auto paintMaterial = getParameterMaterial("calibration_paint_material");
-    const double pitch = painted / (nSlits + 1);
-    double start = -0.5 * painted;
-    for (int k = 0; k <= nSlits; ++k) {  // paint strip k between slit k-1 and slit k (slit centres at -painted/2 + k*pitch)
-      const double end = (k < nSlits) ? -0.5 * painted + (k + 1) * pitch - 0.5 * slit : 0.5 * painted;
-      place(new G4Box("CalibPaint-" + tag + "." + std::to_string(k), 0.5 * paintThickness, 0.5 * faceAcross, 0.5 * (end - start)),
-            paintMaterial, paintX, yc, zc + 0.5 * (start + end), lvBank, DARKPURPLE, -5, 0, new G4RotationMatrix());
-      start = end + slit;
-    }
-  }
-  printf("GeoBCSBanks: calibration mask of bank %d (rear-plate design, from photos): face %g x %g mm, %d slits of %g mm every %g mm, "
-         "%g mm in front of the tubes\n", bankId, faceAcross / Units::mm, faceAlong / Units::mm, nSlits, slit / Units::mm,
-         painted / (nSlits + 1) / Units::mm, gap / Units::mm);
-}
-
-// Absorber plates inside the bank volume, see absorber_plates (bank frame: x = depth, y = across the tubes)
-void GeoBCS::placeAbsorberPlatesInBank(G4LogicalVolume* lvBank, int bankId) {
-  for (const auto& plate : parseAbsorberPlates(getParameterString("absorber_plates"))) {
-    if (plate.bankId != bankId || !plate.insideBank())
-      continue;
-    const auto [p1, p2] = pointsInBankFrame(plate);
-    const double side = sideOfBank(p1, p2);
-    if (plate.onPack) {
-      placeAbsorberPlateOnPack(lvBank, plate, p1, p2, side);
-      continue;
-    }
-    const double outer = side > 0 ? std::max(p1[1], p2[1]) : std::min(p1[1], p2[1]);  // the outermost of the points
-    const double dx = p2[0] - p1[0], dz = p2[2] - p1[2];
-    const double length = std::sqrt(dx * dx + dz * dz);
-    auto rotation = new G4RotationMatrix();
-    rotation->rotateY(-std::atan2(dx, dz));  // frame rotation: the inverse of the turn in the plane
-    place(new G4Box("AbsorberPlate", 0.5 * plate.width, 0.5 * plate.thickness, 0.5 * length), getParameterMaterial("absorber_strip_material"),
-          0.5 * (p1[0] + p2[0]), outer + side * plate.distance, 0.5 * (p1[2] + p2[2]), lvBank, BLACK, -7, 0, rotation);
-    printf("GeoBCSBanks: absorber plate in bank %d, %g mm from the given points: %g x %g x %g mm, turned by %.1f deg from the tube direction\n",
-           bankId, plate.distance, length, plate.width, plate.thickness, std::atan2(dx, dz) * 180 / M_PI);
-  }
-}
-
-// A plate lying on the outer face of the outermost pack on this side, parallel to the (tilted) packs, this far from the
-// face (the points are taken in the frame of that pack: x = depth, z = along the tubes)
-void GeoBCS::placeAbsorberPlateOnPack(G4LogicalVolume* lvBank, const AbsorberItem& plate, const std::array<double,3>& p1,
-                                      const std::array<double,3>& p2, double side) {
-  const int bankId = plate.bankId;
-  const int outermost = outermostPack(bankId, side);
-  const auto pp = banks->getPackPositionInBankFrame(bankId, outermost);
-  const G4ThreeVector packCentre(pp[0], pp[1], pp[2]);
-  // packs are placed with this frame rotation (as in createBankLV): packFrame * (bank point - pack centre) = pack point
-  const G4RotationMatrix packFrame(0, 0, banks->getPackRotation());
-  const G4RotationMatrix packObject = packFrame.inverse();
-  // the plate lies at a fixed height over the pack face: only x (depth) and z (along the tubes) of the points are used
-  const G4ThreeVector q1 = packFrame * (G4ThreeVector(p1[0], p1[1], p1[2]) - packCentre);
-  const G4ThreeVector q2 = packFrame * (G4ThreeVector(p2[0], p2[1], p2[2]) - packCentre);
-  const double qx = q2.x() - q1.x(), qz = q2.z() - q1.z();
-  const double length = std::sqrt(qx * qx + qz * qz);
-  G4RotationMatrix inPlane;
-  inPlane.rotateY(std::atan2(qx, qz));
-  const G4ThreeVector centre = packCentre + packObject * G4ThreeVector(0.5 * (q1.x() + q2.x()),
-      side * (0.5 * BcsPack::getPackBoxHeight() + plate.distance + 0.5 * plate.thickness), 0.5 * (q1.z() + q2.z()));
-  place(new G4Box("AbsorberPlate", 0.5 * plate.width, 0.5 * plate.thickness, 0.5 * length), getParameterMaterial("absorber_strip_material"),
-        centre.x(), centre.y(), centre.z(), lvBank, BLACK, -7, 0, new G4RotationMatrix((packObject * inPlane).inverse()));
-  printf("GeoBCSBanks: absorber plate in bank %d on pack %d (parallel to the packs, %g mm from its face): %g x %g x %g mm, turned by %.1f deg from the tube direction\n",
-         bankId, outermost, plate.distance, length, plate.width, plate.thickness, std::atan2(qx, qz) * 180 / M_PI);
-}
-
-// Absorber strips inside the bank volume (bank frame: x = depth): a box from the point 1 to the point 2 as given,
-// its width across the centre line and parallel to the bank front, its thickness about along the depth
-void GeoBCS::placeAbsorberStripsInBank(G4LogicalVolume* lvBank, int bankId) {
-  for (const auto& strip : parseAbsorberStrips(getParameterString("absorber_strips"))) {
-    if (strip.bankId != bankId || !strip.insideBank())
-      continue;
-    const auto [p1, p2] = pointsInBankFrame(strip);
-    const G4ThreeVector a(p1[0], p1[1], p1[2]), b(p2[0], p2[1], p2[2]);
-    const G4ThreeVector along = (b - a).unit();
-    const G4ThreeVector across = G4ThreeVector(1, 0, 0).cross(along).unit();
-    const G4ThreeVector normal = across.cross(along);
-    const G4RotationMatrix objectRotation(normal, across, along);  // columns: the box axes in the bank frame (right-handed)
-    const G4ThreeVector centre = 0.5 * (a + b);
-    place(new G4Box("AbsorberStrip", 0.5 * strip.thickness, 0.5 * strip.width, 0.5 * (b - a).mag()), getParameterMaterial("absorber_strip_material"),
-          centre.x(), centre.y(), centre.z(), lvBank, BLACK, -6, 0, new G4RotationMatrix(objectRotation.inverse()));
-    printf("GeoBCSBanks: absorber strip in bank %d: %g x %g x %g mm, depth %.1f to %.1f mm in the bank frame (tilted by %.1f deg from the bank front)\n",
-           bankId, (b - a).mag(), strip.width, strip.thickness, a.x(), b.x(), std::asin(std::fabs(along.x())) * 180 / M_PI);
-  }
+  printf("GeoBCSBanks: rear calibration mask SI-7615-993: %g mm %s sheet %g mm in front of the tubes, %g mm %s paint, "
+         "slits %g mm at +-%g..+-%g mm\n", Plate::thickness, getParameterString("calibration_plate_material").c_str(),
+         gap / Units::mm, paintThickness / Units::mm, getParameterString("calibration_paint_material").c_str(),
+         Plate::slitWidth, 0.5 * Plate::slitPitch, 0.5 * (Plate::numberOfSlits - 1) * Plate::slitPitch);
 }
 
 G4LogicalVolume *GeoBCS::createTriangularMaskLV(int maskId){
@@ -713,7 +515,8 @@ G4VPhysicalVolume* GeoBCS::Construct(){
 
   // Add 4 triangular boron masks (added to the World instead of the banks)
   for (int maskId = 0; maskId <= 3; maskId++) {
-    if (!getParameterBoolean("with_triangular_masks") || !hasBoronMasks(BoronMasks::getBankIdOfTriangularMask(maskId)))
+    const int maskBank = static_cast<int>(BoronMasks::getBankIdOfTriangularMask(maskId));
+    if (!hasBoronMasks(maskBank) || isListed("boron_mask_exclude", maskBank, BoronMasks::getMaskIdOfTriangularMask(maskId)))
       continue;
     auto lv_triangularMask = createTriangularMaskLV(maskId);
 
@@ -739,60 +542,6 @@ G4VPhysicalVolume* GeoBCS::Construct(){
 
   delete banks;
   return pvWorld;
-}
-
-// Absorber strips in front of the front face of a bank volume (in the world: taped over the structural masks and
-// everything else inside the bank volume); bank frame: x = depth, y = across the tubes, z = along the tubes
-void GeoBCS::placeAbsorberStripsOnBanks(G4LogicalVolume* lvWorld) {
-  for (const auto& strip : parseAbsorberStrips(getParameterString("absorber_strips"))) {
-    if (strip.insideBank())
-      continue;  // placed by placeAbsorberStripsInBank
-    const int bankId = strip.bankId;
-    const BankTransform transform = banks->getBankTransform(bankId);
-    const auto half = banks->getBankHalfSizeInBankFrame(bankId);
-    const auto [p1, p2] = pointsInBankFrame(strip);
-    const double dy = p2[1] - p1[1], dz = p2[2] - p1[2];
-    const double length = std::sqrt(dy * dy + dz * dz);
-    const double depth = -half[0] - absorberClearance - 0.5 * strip.thickness;  // just in front of the bank volume
-    const auto position = transform.toGlobal({depth, 0.5 * (p1[1] + p2[1]), 0.5 * (p1[2] + p2[2])});
-    // object rotation: the bank rotation, then the box z axis turned in the y-z plane to the strip direction
-    G4RotationMatrix inPlane;
-    inPlane.rotateX(std::atan2(-dy, dz));
-    auto rotation = new G4RotationMatrix((toG4Rotation(transform) * inPlane).inverse());
-    place(new G4Box("AbsorberStrip", 0.5 * strip.thickness, 0.5 * strip.width, 0.5 * length), getParameterMaterial("absorber_strip_material"),
-          position[0], position[1], position[2], lvWorld, BLACK, -6, 0, rotation);
-    printf("GeoBCSBanks: absorber strip on bank %d: %g x %g x %g mm, %.1f mm in front of the tubes (in front of the bank volume)\n",
-           bankId, length, strip.width, strip.thickness, BcsBanks::getTubeFrontPositionInBankFrame(bankId) - depth);
-  }
-}
-
-// Absorber plates on a side face of a bank, outside the bank volume (in the world): a rectangle in the plane of the
-// face (bank frame: x = depth, y = across the tubes, z = along the tubes), its centre line from point 1 to point 2
-// (projected on the plane: along the tubes and in depth), turned in the plane accordingly
-void GeoBCS::placeAbsorberPlatesOnBanks(G4LogicalVolume* lvWorld) {
-  for (const auto& plate : parseAbsorberPlates(getParameterString("absorber_plates"))) {
-    if (plate.insideBank())
-      continue;  // placed by placeAbsorberPlatesInBank
-    const int bankId = plate.bankId;
-    const BankTransform transform = banks->getBankTransform(bankId);
-    const auto half = banks->getBankHalfSizeInBankFrame(bankId);
-    const auto [p1, p2] = pointsInBankFrame(plate);
-    const double side = sideOfBank(p1, p2);
-    const double dx = p2[0] - p1[0], dz = p2[2] - p1[2];
-    const double length = std::sqrt(dx * dx + dz * dz);
-    const std::array<double, 3> centre = {0.5 * (p1[0] + p2[0]), side * (half[1] + absorberClearance + 0.5 * plate.thickness), 0.5 * (p1[2] + p2[2])};
-    const auto position = transform.toGlobal(centre);
-    // object rotation: the bank rotation, then the box z axis turned in the face plane to the centre line
-    G4RotationMatrix inPlane;
-    inPlane.rotateY(std::atan2(dx, dz));
-    auto rotation = new G4RotationMatrix((toG4Rotation(transform) * inPlane).inverse());
-    place(new G4Box("AbsorberPlate", 0.5 * plate.width, 0.5 * plate.thickness, 0.5 * length),
-          getParameterMaterial("absorber_strip_material"), position[0], position[1], position[2], lvWorld, BLACK, -7, 0, rotation);
-    printf("GeoBCSBanks: absorber plate on bank %d (face %s of the bank volume, %.1f mm from the given points): %g x %g x %g mm, "
-           "turned by %.1f deg from the tube direction, centre (%.1f, %.1f, %.1f) mm\n",
-           bankId, side > 0 ? "+y" : "-y", side * half[1] - 0.5 * (p1[1] + p2[1]), length, plate.width, plate.thickness,
-           std::atan2(dx, dz) * 180 / M_PI, position[0], position[1], position[2]);
-  }
 }
 
 // The source cylinder for the visualisation (world material)
@@ -855,33 +604,10 @@ void GeoBCS::highlightComponents() {
 }
 
 bool GeoBCS::isListed(const std::string& parameter, int bankId, int id) {
-  std::stringstream items(getParameterString(parameter));
-  std::string item;
-  while (std::getline(items, item, ';')) {
-    const auto colon = item.find(':');
-    if (colon == std::string::npos)
-      throw std::runtime_error("invalid " + parameter + " item (bank:mask,mask): " + item);
-    if (std::stoi(item.substr(0, colon)) != bankId)
-      continue;
-    std::stringstream ids(item.substr(colon + 1));
-    std::string listed;
-    while (std::getline(ids, listed, ','))
-      if (std::stoi(listed) == id)
-        return true;
-  }
-  return false;
-}
-
-std::array<std::array<double,3>,2> GeoBCS::pointsInBankFrame(const AbsorberItem& item) const {
-  std::array<double,3> p1 = item.p1, p2 = item.p2;
-  const auto shift = bankShifts.find(item.bankId);
-  if (shift != bankShifts.end())
-    for (int i = 0; i < 3; i++) {
-      p1[i] += shift->second[i];
-      p2[i] += shift->second[i];
-    }
-  const BankTransform transform = banks->getBankTransform(item.bankId);
-  return {{transform.toLocal(p1), transform.toLocal(p2)}};
+  const auto lists = parameter == "absent_packs" ? parseAbsentPacks(getParameterString(parameter))
+                                                 : parseBoronMaskExclude(getParameterString(parameter));
+  const auto ids = lists.find(bankId);
+  return ids != lists.end() && ids->second.count(id) > 0;
 }
 
 bool GeoBCS::hasBoronMasks(int bankId) {
@@ -908,6 +634,8 @@ bool GeoBCS::validateParameters() {
   }
   try {
     parseBankList(getParameterString("boron_mask_banks"));
+    parseAbsentPacks(getParameterString("absent_packs"));
+    parseBoronMaskExclude(getParameterString("boron_mask_exclude"));
     parseAbsorberStrips(getParameterString("absorber_strips"));
     parseAbsorberPlates(getParameterString("absorber_plates"));
     parseCalibrationMasks(getParameterString("calibration_masks"));

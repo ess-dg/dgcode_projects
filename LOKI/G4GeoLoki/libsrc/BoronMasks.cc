@@ -245,6 +245,21 @@ double BoronMasks::getCutDirOfTriangularMask(const int maskId, const int axisInd
 double BoronMasks::getBankIdOfTriangularMask(const int maskId) {
   return getTriangularBoronMaskParameter(maskId, 7);
 }
+int BoronMasks::getMaskIdOfTriangularMask(const int maskId) {
+  const int bankId = static_cast<int>(getBankIdOfTriangularMask(maskId));
+  int id = getNumberOfBoronMasks(bankId);
+  for (int other = 0; other < maskId; ++other)
+    if (static_cast<int>(getBankIdOfTriangularMask(other)) == bankId)
+      ++id;
+  return id;
+}
+int BoronMasks::getNumberOfMaskIds(const int bankId) {
+  int n = getNumberOfBoronMasks(bankId);
+  for (int maskId = 0; maskId < static_cast<int>(triangularBoronMasks.size()); ++maskId)
+    if (static_cast<int>(getBankIdOfTriangularMask(maskId)) == bankId)
+      ++n;
+  return n;
+}
 double BoronMasks::getPosInBankOfTriangularMask(const int maskId, const int axisIndex) { //CentreDistanceFromBankCentre
   assert(0 <= axisIndex && axisIndex <= 1);
   return getTriangularBoronMaskParameter(maskId, 8 + axisIndex) *Units::mm;

@@ -97,9 +97,14 @@ public:
   static PlacementInBank getTriangularBoronMaskPlacementInBankFrame(const int maskId);
   static double getBeamstopSize(const int beamstopId, const int axisIndex); // 0 - x, 1 - y, 2 - z
   /// The names of all absorbing volumes (B4C masks, triangular masks, beamstop, the B4C and Al panel parts of the packs,
-  /// the Gd paint of the rear calibration mask plate), for the masking analysis and its GRIFF output filter.
+  /// the Gd paint of the rear calibration mask plate and of the calibration masks of banks 1-8 from photos, the temporary
+  /// absorber strips and plates of the source tests), for the masking analysis and its GRIFF output filter.
   static const std::vector<std::string>& getAbsorberVolumeNames();
   static bool isAbsorberVolume(const std::string& volumeName);
+  /// The volume names of the temporary absorbers of the source tests (geometry parameters absorber_strips and
+  /// absorber_plates, see G4GeoLoki/pymod__GeoBCSBanks/SourceTestAbsorbers.cc).
+  static const std::string absorberStripName;  // "AbsorberStrip"
+  static const std::string absorberPlateName;  // "AbsorberPlate"
 
   ///////// Bank placement in the world (BcsBanksPlacement.cc) /////////
   /// The placement of a bank in the world (the single source for the Geant4 geometry, AimHelper and

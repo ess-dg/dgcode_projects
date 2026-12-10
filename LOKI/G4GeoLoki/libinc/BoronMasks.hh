@@ -34,6 +34,11 @@ public:
   static std::string getDrawingOfTriangularMask(const int maskId);
   /// "BoronMask-triangular-<bank>-<drawing>"
   static std::string getNameOfTriangularMask(const int maskId);
+  /// The mask id of a triangular mask in its bank (parameter boron_mask_exclude): after the rectangular masks of the
+  /// bank, in the order of the triangular mask table (banks 5 and 7: ids 8 and 9).
+  static int getMaskIdOfTriangularMask(const int maskId);
+  /// The number of mask ids of a bank: its rectangular masks and its triangular masks.
+  static int getNumberOfMaskIds(const int bankId);
 
 private:
   /// regular rectangular masks ///

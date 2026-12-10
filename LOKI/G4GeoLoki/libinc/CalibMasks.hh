@@ -20,12 +20,24 @@ public:
     static constexpr double faceHeight = 1742.0;
     static constexpr double faceWidth = 996.0;
     static constexpr double paintedWidth = 992.0;
-    /// across the tubes over the painted width: paint, slit, paint, ..., paint (43, then (6, 94) x 9, 6, 43: slit
-    /// centres at +-50, ..., +-450 mm from the centre)
+    static constexpr int numberOfSlits = 10;
+    static constexpr double slitWidth = 6.0;
+    static constexpr double slitPitch = 100.0;  // between the slit centres
+    /// The paint strips and the slits, each across all the tubes, following one another along the tubes over the
+    /// painted width (992 mm): paint, slit, paint, ..., paint (43, then (6, 94) x 9, 6, 43 mm: slit centres at +-50,
+    /// ..., +-450 mm from the centre).
     static std::vector<double> getPaintPattern();
     static int getNumberOfPaintStrips();
     static std::string getPlateName();             // "CalibPlate-0-SI-7615-993"
     static std::string getPaintName(const int k);  // "CalibPaint-0-SI-7615-993.<k>"
+  };
+
+  /// The calibration masks of the banks 1-8 from the photos of the November 2026 test (geometry parameter
+  /// calibration_masks; NOT based on CAD models or drawings): the volume names. All paint strips of a mask have one name.
+  class FromPhotos {
+  public:
+    static std::string getPlateName(const int bankId);  // "CalibPlate-<bank>-photo"
+    static std::string getPaintName(const int bankId);  // "CalibPaint-<bank>-photo"
   };
 
   class CalibMasksBase {
