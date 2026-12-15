@@ -1,0 +1,32 @@
+GriffDataReader opened file loki_masking.griff
+bank 0, 3.0 A, parabolic aiming: all 60 within 0.02 mm of the aimed centre: True
+GriffDataReader opened file loki_masking.griff
+bank 0, 3.0 A, straight aiming: miss = analytic drop within 10 %: True
+bank 0, 3.0 A, straight aiming: the miss is downwards (vector within 10 %): True
+GriffDataReader opened file loki_masking.griff
+bank 1, 3.0 A, parabolic aiming: all 60 within 0.02 mm of the aimed centre: True
+GriffDataReader opened file loki_masking.griff
+bank 1, 3.0 A, straight aiming: miss = analytic drop within 10 %: True
+bank 1, 3.0 A, straight aiming: the miss is downwards (vector within 10 %): True
+GriffDataReader opened file loki_masking.griff
+bank 5, 3.0 A, parabolic aiming: all 60 within 0.02 mm of the aimed centre: True
+GriffDataReader opened file loki_masking.griff
+bank 5, 3.0 A, straight aiming: miss = analytic drop within 10 %: True
+bank 5, 3.0 A, straight aiming: the miss is downwards (vector within 10 %): True
+GriffDataReader opened file loki_masking.griff
+bank 0, 9.5 A, parabolic aiming: all 60 within 0.02 mm of the aimed centre: True
+GriffDataReader opened file loki_masking.griff
+bank 0, 9.5 A, straight aiming: miss = analytic drop within 10 %: True
+bank 0, 9.5 A, straight aiming: the miss is downwards (vector within 10 %): True
+GriffDataReader opened file loki_masking.griff
+bank 1, 9.5 A, parabolic aiming: all 60 within 0.02 mm of the aimed centre: True
+GriffDataReader opened file loki_masking.griff
+bank 1, 9.5 A, straight aiming: miss = analytic drop within 10 %: True
+bank 1, 9.5 A, straight aiming: the miss is downwards (vector within 10 %): True
+GriffDataReader opened file loki_masking.griff
+bank 5, 9.5 A, parabolic aiming: all 60 within 0.02 mm of the aimed centre: True
+GriffDataReader opened file loki_masking.griff
+bank 5, 9.5 A, straight aiming: miss = analytic drop within 10 %: True
+bank 5, 9.5 A, straight aiming: the miss is downwards (vector within 10 %): True
+no gravity: the mask of neutrons is identical to the mask of geantinos: True
+All checks passed

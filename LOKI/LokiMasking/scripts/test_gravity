@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+
+# The masking simulation with neutrons and gravity (the default since 2026-11-16):
+#  1. the parabolic aiming of MaskingSourceGen: neutrons (empty physics list, gravity) aimed at pixel centres of banks
+#     0, 1 and 5 (rear bank at 10 m, from a sample corner) at 3 and 9.5 A pass within 0.02 mm of the aimed centre
+#     (closest approach of the stored track); with gravity but straight aiming (gravity_aiming=no) they miss by the
+#     analytic drop (within 10 %), downwards: the miss vector (closest point - pixel centre) is the drop (0, -d, 0) made
+#     perpendicular to the track, within 10 % of its size (gravity along -y, not +y or along x or z);
+#  2. without gravity, neutrons give exactly the mask of geantinos (one bank, 8 pixels per straw).
+
+import os
+import subprocess
+import numpy as np
+import GriffDataRead
+import G4GeoLoki.LokiAimHelper as LokiAim
+from Units import units
+
+
+class Checker:
+    def __init__(self):
+        self.failed = []
+
+    def check(self, ok, msg):
+        if not ok:
+            self.failed.append(msg)
+            print('FAILED:', msg)
+
+    def finish(self):
+        if self.failed:
+            raise SystemExit(f'{len(self.failed)} check(s) failed')
+        print('All checks passed')
+
+
+chk = Checker()
+CARRIAGE = 5000.0  # [mm] the 10 m position
+SX, SY = 0.005, 0.005
+G = 9.80665
+
+
+def run(d, args):
+    os.makedirs(d, exist_ok=True)
+    sim = subprocess.run(['sb_lokimasking_sim'] + args, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    chk.check(sim.returncode == 0, f'{d}: simulation failed\n' + sim.stdout[-2000:])
+
+
+def misses(d, first, n):
+    aim = LokiAim.AimHelper(CARRIAGE, 512, 9, LokiAim.DEFAULT_BANK_CALIBRATION)
+    dr = GriffDataRead.GriffDataReader(os.path.join(d, 'loki_masking.griff'))
+    out, drops, vectors, expected = [], [], [], []
+    k = 0
+    while dr.loopEvents():
+        for t in dr.primaryTracks:
+            c = np.array(aim.getPixelCentreCoordinates(first + k)) / units.mm
+            pts = [(SX * 1e3, SY * 1e3, 0.0)] + [(st.postGlobalX() / units.mm, st.postGlobalY() / units.mm,
+                                                   st.postGlobalZ() / units.mm) for s in t.segments for st in s.steps]
+            p = np.array(pts)
+            a, b = p[:-1], p[1:]
+            dd = b - a
+            u = np.clip(np.einsum('ij,ij->i', c - a, dd) / np.maximum(np.einsum('ij,ij->i', dd, dd), 1e-30), 0, 1)
+            closest = a + u[:, None] * dd - c
+            i = np.argmin(np.linalg.norm(closest, axis=1))
+            out.append(np.linalg.norm(closest[i]))
+            vectors.append(closest[i])
+            L = np.linalg.norm(c - np.array(pts[0])) / 1e3
+            drops.append(0.5 * G * (L / v) ** 2 * 1e3)
+            along = (c - np.array(pts[0])) / np.linalg.norm(c - np.array(pts[0]))  # the track direction (straight aiming)
+            down = np.array([0.0, -1.0, 0.0])
+            expected.append(drops[-1] * (down - np.dot(down, along) * along))
+            k += 1
+            break
+    chk.check(k == n, f'{d}: {k} tracks, expected {n}')
+    return np.array(out), np.array(drops), np.array(vectors), np.array(expected)
+
+
+common = ['-lPL_Empty', '--mode=FULL', 'aiming_straw_pixel_number=512', f'detector_carriage_mm={CARRIAGE}',
+          f'gen_x_offset_meters={SX}', f'gen_y_offset_meters={SY}']
+N = 60
+for lam in (3.0, 9.5):
+    v = 3956.034 / lam
+    for bank, first in ((0, 400000), (1, 900000), (5, 1700000)):
+        for mode in ('aim', 'straight'):
+            d = f'b{bank}_{lam}_{mode}'
+            run(d, common + [f'-n{N}', f'aiming_pixel_id_min={first}', 'particle_type=neutron', f'neutron_wavelength_aangstrom={lam}',
+                             'gravity=yes'] + (['gravity_aiming=no'] if mode == 'straight' else []))
+            m, drop, vec, exp_vec = misses(d, first, N)
+            if mode == 'aim':
+                ok = m.max() < 0.02
+                print(f'bank {bank}, {lam} A, parabolic aiming: all {N} within 0.02 mm of the aimed centre: {ok}')
+                chk.check(ok, f'max miss {m.max():.4f} mm')
+            else:
+                rel = np.abs(m / drop - 1).max()
+                ok = rel < 0.1
+                print(f'bank {bank}, {lam} A, straight aiming: miss = analytic drop within 10 %: {ok}')
+                chk.check(ok, f'max relative deviation {rel:.3f}')
+                rel_vec = (np.linalg.norm(vec - exp_vec, axis=1) / np.linalg.norm(exp_vec, axis=1)).max()
+                ok = rel_vec < 0.1
+                print(f'bank {bank}, {lam} A, straight aiming: the miss is downwards (vector within 10 %): {ok}')
+                chk.check(ok, f'max relative deviation of the miss vector {rel_vec:.3f}')
+
+# 2. no gravity: neutrons == geantinos (bank 1, 8 pixels per straw)
+masks = {}
+for ptype in ('geantino', 'neutron'):
+    d = f'mask_{ptype}'
+    run(d, ['-lPL_Empty', '-n3584', 'aiming_bank_id=1', 'aiming_straw_pixel_number=8', 'analysis_straw_pixel_number=8',
+            'detector_carriage_mm=5000', f'particle_type={ptype}', 'gravity=no'])
+    ana = subprocess.run(['sb_lokimasking_ana', 'loki_masking.griff'], cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    chk.check(ana.returncode == 0, f'{d}: analysis failed')
+    masks[ptype] = open(os.path.join(d, 'bank1_maskFile.xml')).read()
+same = masks['geantino'] == masks['neutron']
+print(f'no gravity: the mask of neutrons is identical to the mask of geantinos: {same}')
+chk.check(same, 'masks differ')
+chk.finish()

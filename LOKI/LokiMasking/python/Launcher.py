@@ -36,8 +36,10 @@ def launch(geo):
 
     if launcher.getParameterBoolean('gravity'):
         gen.gravity_aiming = True # the generator checks that particle_type=neutron (gravity_aiming=no: straight aiming, for tests)
+        import LOKI.GravityCheck
+        LOKI.GravityCheck.require_neutron_gravity()
         import G4GravityHelper.NeutronGravity as ng
-        ng.enableNeutronGravity(launcher, steplim=0) # no step limiter (as in the LOKI Launcher: it segfaults with G4NCrystal)
+        ng.enableNeutronGravity(launcher) # as in the LOKI Launcher: 9.80665 m/s2 along -y, neutron step limit 10 mm
 
     def addUserData():
       launcher.setUserData("analysis_straw_pixel_number", str(launcher.getParameterInt('analysis_straw_pixel_number')))

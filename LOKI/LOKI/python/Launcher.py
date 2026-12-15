@@ -160,10 +160,10 @@ def launch(geo, extra_generators=None, user_data=None):
 
     #gravity
     if launcher.getParameterBoolean('gravity'):
+        import LOKI.GravityCheck
+        LOKI.GravityCheck.require_neutron_gravity()
         import G4GravityHelper.NeutronGravity as ng
-        #No step limiter (steplim=0): the helper adds a G4StepLimiter after the initialisation, which segfaults when
-        #G4NCrystal has replaced the hadronic elastic process of neutrons (NCrystal materials, as in this geometry)
-        ng.enableNeutronGravity(launcher, steplim=0)
+        ng.enableNeutronGravity(launcher) #g = 9.80665 m/s2 along -y, neutron step limit 10 mm (the helper's defaults)
 
     # if launcher.getParameterBoolean('addgeantinoes'):
     #     import G4GeantinoInserter
